@@ -1,3 +1,9 @@
+## v0.26.1 (2026-11-29)
+
+### Fix
+
+- slim down the backend container image (#701)
+
 ## v0.26.0 (2026-11-28)
 
 ### Feat
