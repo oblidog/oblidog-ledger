@@ -1,3 +1,9 @@
+## v0.26.2 (2026-12-04)
+
+### Fix
+
+- **security**: patch vulnerable Bun transitive dependencies (#712)
+
 ## v0.26.1 (2026-11-29)
 
 ### Fix
