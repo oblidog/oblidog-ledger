@@ -410,6 +410,17 @@ for (const viewport of [
       exact: true,
     })
     const cancel = category.getByRole("button", { name: "Cancel", exact: true })
+    await expect
+      .poll(async () => {
+        const box = await cancel.boundingBox()
+        return box ? box.width - box.height : 0
+      })
+      .toBeGreaterThan(0)
+    await expect
+      .poll(() =>
+        cancel.evaluate((button) => button.scrollWidth <= button.clientWidth),
+      )
+      .toBe(true)
     const heading = category.getByRole("heading", { name: "Create category" })
     const close = category.getByRole("button", { name: "Close", exact: true })
 
@@ -446,6 +457,7 @@ for (const viewport of [
       expect(cancelBox.x + cancelBox.width).toBeLessThan(submitBox.x)
     } else {
       expect(cancelBox.y + cancelBox.height).toBeLessThan(submitBox.y)
+      expect(cancelBox.width).toBeCloseTo(submitBox.width)
     }
 
     // The form model focuses invalid input even if it is above the scroll position.
