@@ -377,7 +377,22 @@ for (const viewport of [
     expect(
       await groupBody.evaluate((body) => body.scrollHeight - body.clientHeight),
     ).toBeLessThanOrEqual(1)
-    await group.getByRole("button", { name: "Cancel", exact: true }).click()
+    const cancelGroup = group.getByRole("button", {
+      name: "Cancel",
+      exact: true,
+    })
+    if (viewport.width < 640) {
+      await group
+        .getByRole("textbox", { name: "Description", exact: true })
+        .focus()
+      await page.keyboard.press("Tab")
+      await expect(cancelGroup).toBeFocused()
+      await page.keyboard.press("Tab")
+      await expect(
+        group.getByRole("button", { name: "Create group", exact: true }),
+      ).toBeFocused()
+    }
+    await cancelGroup.click()
     await expect(groupTrigger).toBeFocused()
 
     const categoryTrigger = page.getByRole("button", {
@@ -427,10 +442,10 @@ for (const viewport of [
     ).toBeLessThanOrEqual(1)
     const cancelBox = (await cancel.boundingBox())!
     const submitBox = (await submit.boundingBox())!
-    if (viewport.width > 640) {
+    if (viewport.width >= 640) {
       expect(cancelBox.x + cancelBox.width).toBeLessThan(submitBox.x)
     } else {
-      expect(submitBox.y + submitBox.height).toBeLessThan(cancelBox.y)
+      expect(cancelBox.y + cancelBox.height).toBeLessThan(submitBox.y)
     }
 
     // The form model focuses invalid input even if it is above the scroll position.
@@ -447,3 +462,36 @@ for (const viewport of [
     await expect(categoryTrigger).toBeFocused()
   })
 }
+
+test("medium and wide form dialogs keep side margins on tablets", async ({
+  page,
+}) => {
+  const width = 720
+  await page.setViewportSize({ width, height: 900 })
+  await workspace(page, "en", "light")
+
+  const expectSideMargins = async (name: string) => {
+    const dialog = page.getByRole("dialog", { name, exact: true })
+    await expect(dialog).toBeVisible()
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox()
+        if (!box) return 0
+        return Math.round(Math.min(box.x, width - box.x - box.width))
+      })
+      .toBeGreaterThanOrEqual(16)
+  }
+
+  await page.goto(`/ledgers/${ledgerId}`)
+  await page
+    .getByRole("button", { name: "New obligation", exact: true })
+    .click()
+  await expectSideMargins("Create manual obligation")
+
+  await page.goto(`/ledgers/${ledgerId}/categories`)
+  await page
+    .getByRole("button", { name: "More actions for Electricity" })
+    .click()
+  await page.getByRole("menuitem", { name: "Edit category" }).click()
+  await expectSideMargins("Edit category")
+})

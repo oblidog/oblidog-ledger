@@ -49,7 +49,7 @@ export function FormDialog({
       >
         {children}
       </div>
-      <DialogFooter className="shrink-0 border-t px-4 py-3 sm:flex-wrap sm:px-6 [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:whitespace-normal sm:[&>button]:min-h-9">
+      <DialogFooter className="shrink-0 flex-col border-t px-4 py-3 sm:flex-wrap sm:px-6 [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:whitespace-normal sm:[&>button]:min-h-9">
         <DialogClose asChild>
           <Button type="button" variant="outline">
             {t("actions.cancel")}
@@ -63,7 +63,7 @@ export function FormDialog({
   return (
     <DialogContent
       className={cn(
-        "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 [&_[data-slot=dialog-close]]:top-2 [&_[data-slot=dialog-close]]:right-2 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:size-11 [&_[data-slot=dialog-close]]:place-items-center sm:[&_[data-slot=dialog-close]]:size-8",
+        "flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 [&_[data-slot=dialog-close]]:top-2 [&_[data-slot=dialog-close]]:right-2 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:size-11 [&_[data-slot=dialog-close]]:place-items-center sm:[&_[data-slot=dialog-close]]:size-8",
         widths[width],
       )}
       onCloseAutoFocus={onCloseAutoFocus}
