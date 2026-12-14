@@ -9,14 +9,8 @@ import {
 } from "@/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { Dialog, DialogTrigger } from "@/components/ui/dialog"
+import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
@@ -33,7 +27,6 @@ import {
   minBillingPeriod,
   monthInputValue,
 } from "./obligationLogic"
-import { touchDialogClasses } from "./obligationPresentation"
 import { obligationQueryKeys } from "./obligationQueries"
 
 export function CreateObligationDialog({
@@ -171,17 +164,38 @@ export function CreateObligationDialog({
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent
-        className={`max-h-[calc(100dvh-2rem)] overflow-y-auto ${touchDialogClasses}`}
+      <FormDialog
+        width="medium"
+        title={i18n.t("app:obligations.create_manual_obligation")}
+        description={i18n.t(
+          "app:obligations.choose_a_category_and_billing_period",
+        )}
+        action={
+          <LoadingButton
+            type="button"
+            loading={mutation.isPending}
+            disabled={
+              !selectedCategory ||
+              !validPeriod ||
+              dueDateOutOfRange ||
+              issueDateAfterDueDate ||
+              (dataReady && (!currentAmount || !dueDate))
+            }
+            onClick={() => {
+              if (!validPeriod || submitLock.current) return
+              submitLock.current = true
+              void mutation
+                .mutateAsync()
+                .catch(() => {})
+                .finally(() => {
+                  submitLock.current = false
+                })
+            }}
+          >
+            {i18n.t("app:obligations.create_obligation")}
+          </LoadingButton>
+        }
       >
-        <DialogHeader className="pr-10">
-          <DialogTitle>
-            {i18n.t("app:obligations.create_manual_obligation")}
-          </DialogTitle>
-          <DialogDescription>
-            {i18n.t("app:obligations.choose_a_category_and_billing_period")}
-          </DialogDescription>
-        </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="obligation-category">
@@ -279,31 +293,8 @@ export function CreateObligationDialog({
             notes={notes}
             setNotes={setNotes}
           />
-          <LoadingButton
-            className="min-h-11 w-full"
-            loading={mutation.isPending}
-            disabled={
-              !selectedCategory ||
-              !validPeriod ||
-              dueDateOutOfRange ||
-              issueDateAfterDueDate ||
-              (dataReady && (!currentAmount || !dueDate))
-            }
-            onClick={() => {
-              if (!validPeriod || submitLock.current) return
-              submitLock.current = true
-              void mutation
-                .mutateAsync()
-                .catch(() => {})
-                .finally(() => {
-                  submitLock.current = false
-                })
-            }}
-          >
-            {i18n.t("app:obligations.create_obligation")}
-          </LoadingButton>
         </div>
-      </DialogContent>
+      </FormDialog>
     </Dialog>
   )
 }

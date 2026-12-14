@@ -14,15 +14,7 @@ import {
   LedgersService,
 } from "@/client"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { Dialog, DialogTrigger } from "@/components/ui/dialog"
 import {
   Form,
   FormControl,
@@ -32,6 +24,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form"
+import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import {
@@ -140,24 +133,26 @@ export function CreateCategoryDialog({
           {i18n.t("app:categories.new_category")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{i18n.t("app:categories.create_category")}</DialogTitle>
-          <DialogDescription>
-            {i18n.t("app:categories.add_a_category_to_an_active_group")}
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit((data) =>
-              mutation.mutate({
-                ...data,
-                description: data.description || null,
-                first_due_date: data.first_due_date || null,
-              }),
-            )}
-            className="space-y-4"
-          >
+      <Form {...form}>
+        <FormDialog
+          title={i18n.t("app:categories.create_category")}
+          description={i18n.t(
+            "app:categories.add_a_category_to_an_active_group",
+          )}
+          onSubmit={form.handleSubmit((data) =>
+            mutation.mutate({
+              ...data,
+              description: data.description || null,
+              first_due_date: data.first_due_date || null,
+            }),
+          )}
+          action={
+            <LoadingButton type="submit" loading={mutation.isPending}>
+              {i18n.t("app:categories.create_category")}
+            </LoadingButton>
+          }
+        >
+          <div className="space-y-4">
             <h3 className="text-sm font-semibold">
               {i18n.t("app:categories.basic_information")}
             </h3>
@@ -329,14 +324,9 @@ export function CreateCategoryDialog({
                 }}
               />
             )}
-            <DialogFooter>
-              <LoadingButton type="submit" loading={mutation.isPending}>
-                {i18n.t("app:categories.create_category")}
-              </LoadingButton>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
+          </div>
+        </FormDialog>
+      </Form>
     </Dialog>
   )
 }
