@@ -507,3 +507,69 @@ test("medium and wide form dialogs keep side margins on tablets", async ({
   await page.getByRole("menuitem", { name: "Edit category" }).click()
   await expectSideMargins("Edit category")
 })
+
+test("category creation shares the responsive layout and keeps all modes usable in German", async ({
+  isMobile,
+  page,
+}) => {
+  await page.setViewportSize(
+    isMobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
+  )
+  await workspace(page, "de", "light")
+  await page.goto(`/ledgers/${ledgerId}/categories`)
+  await page
+    .getByRole("button", { name: "Neue Kategorie", exact: true })
+    .click()
+
+  const dialog = page.getByRole("dialog", { name: "Kategorie erstellen" })
+  const save = dialog.getByRole("button", { name: "Kategorie erstellen" })
+  const name = dialog.getByRole("textbox", { name: "Name", exact: true })
+  const code = dialog.getByRole("textbox", { name: "Code", exact: true })
+  const mode = dialog.getByRole("combobox", { name: "Kategoriemodus" })
+  const currency = dialog.getByRole("combobox", { name: "Währung" })
+  const due = dialog.getByLabel("Erste Fälligkeit")
+  const automaticCollection = dialog.getByRole("checkbox", {
+    name: "Zahlungen werden automatisch eingezogen",
+  })
+
+  await save.click()
+  await expect(name).toHaveAttribute("aria-invalid", "true")
+  await code.fill("gass")
+  await expect(code).toHaveValue("GASS")
+
+  for (const [label, scheduled] of [
+    ["Hybrid", true],
+    ["Manuell", false],
+    ["Automatisch", true],
+  ] as const) {
+    await mode.click()
+    await page.getByRole("option", { name: label, exact: true }).click()
+    await expect(mode).toHaveText(label)
+    if (scheduled) {
+      await expect(due).toBeVisible()
+    } else {
+      await expect(due).toHaveCount(0)
+    }
+    await expect(automaticCollection).toBeVisible()
+    await expect(save).toBeInViewport({ ratio: 1 })
+
+    const nameBox = (await name.boundingBox())!
+    const modeBox = (await mode.boundingBox())!
+    const currencyBox = (await currency.boundingBox())!
+    if (isMobile) {
+      expect(modeBox.x).toBeCloseTo(nameBox.x)
+      expect(currencyBox.x).toBeCloseTo(modeBox.x)
+      expect(currencyBox.y).toBeGreaterThan(modeBox.y)
+    } else {
+      expect(modeBox.x).toBeGreaterThan(nameBox.x + nameBox.width)
+      expect(currencyBox.x).toBeGreaterThan(modeBox.x + modeBox.width)
+      expect(currencyBox.y).toBeCloseTo(modeBox.y)
+    }
+
+    expect(
+      await dialog
+        .locator('[data-slot="form-dialog-body"]')
+        .evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(1)
+  }
+})
