@@ -352,3 +352,158 @@ test("category edit adapts its fields and save action to the viewport", async ({
     dialog.getByText("Electric Company", { exact: true }),
   ).toBeVisible()
 })
+
+for (const viewport of [
+  { width: 1366, height: 768 },
+  { width: 390, height: 844 },
+]) {
+  test(`form dialog controls stay visible at ${viewport.width} × ${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport)
+    await workspace(page, "en", "light")
+    await page.goto(`/ledgers/${ledgerId}/categories`)
+
+    const groupTrigger = page.getByRole("button", {
+      name: "New group",
+      exact: true,
+    })
+    await groupTrigger.click()
+    const group = page.getByRole("dialog", { name: "Create category group" })
+    const groupBody = group.locator('[data-slot="form-dialog-body"]')
+    await expect(
+      group.getByRole("button", { name: "Create group", exact: true }),
+    ).toBeInViewport({ ratio: 1 })
+    expect(
+      await groupBody.evaluate((body) => body.scrollHeight - body.clientHeight),
+    ).toBeLessThanOrEqual(1)
+    const cancelGroup = group.getByRole("button", {
+      name: "Cancel",
+      exact: true,
+    })
+    if (viewport.width < 640) {
+      await group
+        .getByRole("textbox", { name: "Description", exact: true })
+        .focus()
+      await page.keyboard.press("Tab")
+      await expect(cancelGroup).toBeFocused()
+      await page.keyboard.press("Tab")
+      await expect(
+        group.getByRole("button", { name: "Create group", exact: true }),
+      ).toBeFocused()
+    }
+    await cancelGroup.click()
+    await expect(groupTrigger).toBeFocused()
+
+    const categoryTrigger = page.getByRole("button", {
+      name: "New category",
+      exact: true,
+    })
+    await categoryTrigger.click()
+    const category = page.getByRole("dialog", {
+      name: "Create category",
+      exact: true,
+    })
+    const body = category.locator('[data-slot="form-dialog-body"]')
+    const submit = category.getByRole("button", {
+      name: "Create category",
+      exact: true,
+    })
+    const cancel = category.getByRole("button", { name: "Cancel", exact: true })
+    await expect
+      .poll(async () => {
+        const box = await cancel.boundingBox()
+        return box ? box.width - box.height : 0
+      })
+      .toBeGreaterThan(0)
+    await expect
+      .poll(() =>
+        cancel.evaluate((button) => button.scrollWidth <= button.clientWidth),
+      )
+      .toBe(true)
+    const heading = category.getByRole("heading", { name: "Create category" })
+    const close = category.getByRole("button", { name: "Close", exact: true })
+
+    await submit.click()
+    const name = category.getByLabel("Name", { exact: true })
+    await expect(name).toHaveAttribute("aria-invalid", "true")
+    await expect(name).toBeFocused()
+    await expect(name).toBeInViewport({ ratio: 1 })
+
+    // Scroll inside the long form and verify that the dialog controls stay put.
+    await body.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+    })
+    await expect
+      .poll(() => body.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0)
+    await expect(heading).toBeInViewport({ ratio: 1 })
+    await expect(close).toBeInViewport({ ratio: 1 })
+    await expect(cancel).toBeInViewport({ ratio: 1 })
+    await expect(submit).toBeInViewport({ ratio: 1 })
+    expect(
+      await category.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1)
+    expect(
+      await body.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1)
+    const cancelBox = (await cancel.boundingBox())!
+    const submitBox = (await submit.boundingBox())!
+    if (viewport.width >= 640) {
+      expect(cancelBox.x + cancelBox.width).toBeLessThan(submitBox.x)
+    } else {
+      expect(cancelBox.y + cancelBox.height).toBeLessThan(submitBox.y)
+      expect(cancelBox.width).toBeCloseTo(submitBox.width)
+    }
+
+    // The form model focuses invalid input even if it is above the scroll position.
+    await submit.click()
+    await expect(name).toBeFocused()
+    const nameBox = (await name.boundingBox())!
+    const bodyBox = (await body.boundingBox())!
+    expect(nameBox.y).toBeGreaterThanOrEqual(bodyBox.y)
+    expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(
+      bodyBox.y + bodyBox.height,
+    )
+    await page.keyboard.press("Escape")
+    await expect(category).toBeHidden()
+    await expect(categoryTrigger).toBeFocused()
+  })
+}
+
+test("medium and wide form dialogs keep side margins on tablets", async ({
+  page,
+}) => {
+  const width = 720
+  await page.setViewportSize({ width, height: 900 })
+  await workspace(page, "en", "light")
+
+  const expectSideMargins = async (name: string) => {
+    const dialog = page.getByRole("dialog", { name, exact: true })
+    await expect(dialog).toBeVisible()
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox()
+        if (!box) return 0
+        return Math.round(Math.min(box.x, width - box.x - box.width))
+      })
+      .toBeGreaterThanOrEqual(16)
+  }
+
+  await page.goto(`/ledgers/${ledgerId}`)
+  await page
+    .getByRole("button", { name: "New obligation", exact: true })
+    .click()
+  await expectSideMargins("Create manual obligation")
+
+  await page.goto(`/ledgers/${ledgerId}/categories`)
+  await page
+    .getByRole("button", { name: "More actions for Electricity" })
+    .click()
+  await page.getByRole("menuitem", { name: "Edit category" }).click()
+  await expectSideMargins("Edit category")
+})
