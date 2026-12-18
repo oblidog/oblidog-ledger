@@ -8,7 +8,6 @@ import {
   type PaymentExecution,
 } from "@/client"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogTrigger } from "@/components/ui/dialog"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
@@ -16,10 +15,16 @@ import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { i18n } from "@/i18n"
 import { apiErrorPayload } from "@/i18n/apiErrors"
+import { formatDate } from "@/i18n/format"
 import { handleError } from "@/utils"
 import { categoryQueryKeys } from "../Categories/categoryQueryKeys"
 import { PaymentExecutionField } from "./ObligationPaymentExecution"
-import { ObligationValueFields } from "./ObligationValueFields"
+import {
+  ObligationAmountField,
+  ObligationDueDateField,
+  ObligationIssueDateField,
+  ObligationNotesField,
+} from "./ObligationValueFields"
 import {
   dueDateRange,
   isValidPeriod,
@@ -192,11 +197,15 @@ export function CreateObligationDialog({
                 })
             }}
           >
-            {i18n.t("app:obligations.create_obligation")}
+            {i18n.t(
+              dataReady
+                ? "app:obligations.create_ready_obligation"
+                : "app:obligations.save_for_completion",
+            )}
           </LoadingButton>
         }
       >
-        <div className="space-y-4">
+        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="obligation-category">
               {i18n.t("app:obligations.category")}
@@ -242,32 +251,20 @@ export function CreateObligationDialog({
                 setPeriodInput(event.target.value)
               }}
             />
-          </div>
-          <p
-            id="obligation-period-help"
-            className="text-sm text-muted-foreground"
-          >
-            {i18n.t("app:obligations.supported_billing_years")}
-          </p>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="obligation-data-ready"
-                aria-describedby="obligation-data-ready-help"
-                checked={dataReady}
-                onCheckedChange={(checked) => setDataReady(checked === true)}
-              />
-              <Label htmlFor="obligation-data-ready">
-                {i18n.t("app:obligations.is_the_data_ready")}
-              </Label>
-            </div>
             <p
-              id="obligation-data-ready-help"
+              id="obligation-period-help"
               className="text-sm text-muted-foreground"
             >
-              {i18n.t("app:obligations.data_ready_help")}
+              {i18n.t("app:obligations.supported_billing_years")}
             </p>
           </div>
+          <ObligationAmountField
+            idPrefix="obligation"
+            currency={selectedCategory?.currency}
+            dataReady={dataReady}
+            currentAmount={currentAmount}
+            setCurrentAmount={setCurrentAmount}
+          />
           <PaymentExecutionField
             value={
               paymentExecution === undefined
@@ -277,22 +274,90 @@ export function CreateObligationDialog({
                 : paymentExecution
             }
             onChange={setPaymentExecution}
+            wrapLabel
             disabled={mutation.isPending}
           />
-          <ObligationValueFields
+          <ObligationIssueDateField
             idPrefix="obligation"
-            currency={selectedCategory?.currency}
-            dataReady={dataReady}
-            currentAmount={currentAmount}
-            setCurrentAmount={setCurrentAmount}
             issueDate={issueDate}
             setIssueDate={setIssueDate}
             dueDate={dueDate}
+          />
+          <ObligationDueDateField
+            idPrefix="obligation"
+            dataReady={dataReady}
+            issueDate={issueDate}
+            dueDate={dueDate}
             setDueDate={setDueDate}
             dueDateLimits={dueDateLimits}
-            notes={notes}
-            setNotes={setNotes}
+            describedBy="obligation-due-date-range"
           />
+          <p
+            id="obligation-due-date-range"
+            className="text-xs text-muted-foreground sm:col-span-2 -mt-2"
+          >
+            {i18n.t("app:obligations.between")}{" "}
+            <span className="whitespace-nowrap">
+              {formatDate(dueDateLimits.min)}
+            </span>{" "}
+            {i18n.t("app:obligations.and")}{" "}
+            <span className="whitespace-nowrap">
+              {formatDate(dueDateLimits.max)}
+            </span>
+          </p>
+          <details className="sm:col-span-2">
+            <summary className="w-fit cursor-pointer rounded-sm py-1 text-sm font-medium">
+              {i18n.t("app:obligations.optional_notes")}
+            </summary>
+            <div className="mt-2">
+              <ObligationNotesField
+                idPrefix="obligation"
+                notes={notes}
+                setNotes={setNotes}
+                hideLabel
+              />
+            </div>
+          </details>
+          <fieldset
+            className="min-w-0 space-y-2 rounded-md border p-3 sm:col-span-2"
+            aria-describedby="obligation-status-help"
+          >
+            <legend className="px-1 text-sm font-medium">
+              {i18n.t("app:obligations.creation_status")}
+            </legend>
+            <div className="grid gap-1 sm:grid-cols-2">
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="obligation-readiness"
+                  checked={!dataReady}
+                  onChange={() => setDataReady(false)}
+                  className="size-4 shrink-0 accent-primary"
+                />
+                {i18n.t("app:obligations.complete_later")}
+              </label>
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="obligation-readiness"
+                  checked={dataReady}
+                  onChange={() => setDataReady(true)}
+                  className="size-4 shrink-0 accent-primary"
+                />
+                {i18n.t("domain:lifecycle.ready")}
+              </label>
+            </div>
+            <p
+              id="obligation-status-help"
+              className="text-sm text-muted-foreground"
+            >
+              {i18n.t(
+                dataReady
+                  ? "app:obligations.ready_requires_amount_and_due_date"
+                  : "app:obligations.complete_later_help",
+              )}
+            </p>
+          </fieldset>
         </div>
       </FormDialog>
     </Dialog>

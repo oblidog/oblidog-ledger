@@ -573,3 +573,113 @@ test("category creation shares the responsive layout and keeps all modes usable 
     ).toBeLessThanOrEqual(1)
   }
 })
+
+for (const language of ["pl", "de"] as const) {
+  test(`${language}: manual obligation form preserves field order and payment defaults`, async ({
+    isMobile,
+    page,
+  }) => {
+    const labels =
+      language === "pl"
+        ? {
+            trigger: "Nowe zobowiązanie",
+            dialog: "Utwórz ręczne zobowiązanie",
+            save: "Zapisz do uzupełnienia",
+            automatic: "Automatyczne pobranie",
+            manual: "Płatność ręczna",
+            scheduled: "Przelew zaplanowany w banku",
+          }
+        : {
+            trigger: "Neue Zahlungsverpflichtung",
+            dialog: "Manuelle Zahlungsverpflichtung erstellen",
+            save: "Zur späteren Ergänzung speichern",
+            automatic: "Automatischer Einzug",
+            manual: "Manuelle Zahlung",
+            scheduled: "Bei der Bank geplanter Überweisungsauftrag",
+          }
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
+    )
+    await workspace(page, language, "light")
+    await page.route(/\/categories\/?(?:\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          data: [{ ...electricityCategory, automatic_collection: true }],
+          count: 1,
+        },
+      }),
+    )
+    const submissions: unknown[] = []
+    await page.route(/\/obligations\/?(?:\?|$)/, async (route) => {
+      if (route.request().method() !== "POST") return route.fallback()
+      submissions.push(route.request().postDataJSON())
+      await route.fulfill({ json: { key: "ELEC-2026-10" } })
+    })
+    await page.goto(`/ledgers/${ledgerId}?year=2026&month=10`)
+
+    const dialog = page.getByRole("dialog", { name: labels.dialog })
+    const trigger = page.getByRole("button", {
+      name: labels.trigger,
+      exact: true,
+    })
+    const save = dialog.getByRole("button", { name: labels.save, exact: true })
+    const payment = dialog.locator("#obligation-payment-execution")
+    const choosePayment = async (label: string) => {
+      await payment.click()
+      await page.getByRole("option", { name: label, exact: true }).click()
+    }
+
+    for (const [month, paymentExecution] of [
+      [10, undefined],
+      [11, null],
+      [12, "scheduled_transfer"],
+    ] as const) {
+      await trigger.click()
+      const category = dialog.locator("#obligation-category")
+      const period = dialog.locator("#obligation-period")
+      await category.selectOption("ELEC")
+      await period.fill(`2026-${month}`)
+      await expect(payment).toHaveText(labels.automatic)
+      if (paymentExecution === null) await choosePayment(labels.manual)
+      if (paymentExecution === "scheduled_transfer")
+        await choosePayment(labels.scheduled)
+
+      const controls = await Promise.all(
+        [
+          category,
+          period,
+          dialog.locator("#obligation-current-amount"),
+          payment,
+          dialog.locator("#obligation-issue-date"),
+          dialog.locator("#obligation-due-date"),
+        ].map((field) => field.boundingBox()),
+      )
+      for (let index = 0; index < controls.length - 1; index++) {
+        const first = controls[index]!
+        const next = controls[index + 1]!
+        if (isMobile || index % 2 === 1) {
+          expect(next.y).toBeGreaterThan(first.y)
+        } else {
+          expect(next.x).toBeGreaterThan(first.x + first.width)
+          expect(next.y).toBeCloseTo(first.y, 0)
+        }
+      }
+      await expect(save).toBeInViewport({ ratio: 1 })
+      expect(
+        await dialog
+          .locator('[data-slot="form-dialog-body"]')
+          .evaluate((body) => body.scrollWidth - body.clientWidth),
+      ).toBeLessThanOrEqual(1)
+      await save.click()
+      await expect(dialog).toBeHidden()
+      expect(submissions.at(-1)).toEqual({
+        category_code: "ELEC",
+        period: { year: 2026, month },
+        data_ready: false,
+        ...(paymentExecution !== undefined && {
+          payment_execution: paymentExecution,
+        }),
+      })
+    }
+  })
+}

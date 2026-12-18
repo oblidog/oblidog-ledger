@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { i18n } from "@/i18n"
+import { cn } from "@/lib/utils"
 
 export function ObligationPaymentExecution({
   obligation,
@@ -29,11 +30,13 @@ export function PaymentExecutionField({
   onChange,
   readOnly = false,
   disabled = false,
+  wrapLabel = false,
 }: {
   value: PaymentExecution | null
   onChange: (value: PaymentExecution | null) => void
   readOnly?: boolean
   disabled?: boolean
+  wrapLabel?: boolean
 }) {
   useTranslation()
   const selected = value ?? "manual"
@@ -60,7 +63,11 @@ export function PaymentExecutionField({
         >
           <SelectTrigger
             id="obligation-payment-execution"
-            className="min-h-11 w-full"
+            className={cn(
+              "min-h-11 w-full",
+              wrapLabel &&
+                "h-auto whitespace-normal text-left data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none",
+            )}
           >
             <SelectValue />
           </SelectTrigger>

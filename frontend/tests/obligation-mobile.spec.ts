@@ -472,10 +472,11 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
   await dialog.getByLabel("Category", { exact: true }).selectOption("WATR")
   await expect(dialog.locator('option[value="AUTO"]')).toHaveCount(0)
   await expect(dialog.getByLabel("Billing period")).toHaveValue("2026-10")
-  await dialog.getByLabel("Is the data ready?").check()
-  const submit = dialog.getByRole("button", { name: "Create obligation" })
+  await dialog.getByRole("radio", { name: "Ready", exact: true }).check()
+  const submit = dialog.getByRole("button", { name: "Create as ready" })
   await expect(submit).toBeDisabled()
   await dialog.getByLabel("Current amount").fill("0")
+  await expect(submit).toBeDisabled()
   await dialog.getByLabel("Issue date").fill("2026-10-05")
   await expect(dialog.getByLabel("Due date")).toHaveAttribute(
     "min",
@@ -485,8 +486,22 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
     "max",
     "2026-11-10",
   )
+  await dialog.getByLabel("Due date").fill("2026-11-11")
+  await expect(submit).toBeDisabled()
+  await dialog.getByLabel("Due date").fill("2026-10-04")
+  await expect(submit).toBeDisabled()
   await dialog.getByLabel("Due date").fill("2026-10-20")
-  await dialog.getByLabel("Notes").fill("Invoice notes")
+  await expect(submit).toBeEnabled()
+  const notesToggle = dialog.getByText("Notes (optional)", { exact: true })
+  const notes = dialog.getByLabel("Notes", { exact: true })
+  await expect(notes).toBeHidden()
+  await notesToggle.press("Enter")
+  await notes.fill("Invoice notes")
+  await notesToggle.click()
+  await expect(notes).toBeHidden()
+  await notesToggle.click()
+  await expect(notes).toHaveValue("Invoice notes")
+  await notesToggle.click()
   const before = listReads
   await submit.click()
   await expect(dialog).not.toBeVisible()
