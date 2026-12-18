@@ -541,6 +541,7 @@ test("opens the obligation if the scheduler creates it before form submission", 
   ).toBeVisible()
   expect(submissions).toHaveLength(1)
   await dialog.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(dialog).toHaveCount(0)
   const row = page
     .getByTestId(/obligation-(row|card)$/)
     .filter({ hasText: obligation.key })
