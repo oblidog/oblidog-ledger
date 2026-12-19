@@ -143,6 +143,12 @@ export function CreateObligationDialog({
         )
         firstPayment.onResolved(obligation.key)
       } else {
+        setCategoryCode("")
+        setDataReady(false)
+        setCurrentAmount("")
+        setIssueDate("")
+        setDueDate("")
+        setNotes("")
         setDialogOpen(false)
       }
       void queryClient.invalidateQueries({
