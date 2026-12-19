@@ -683,3 +683,76 @@ for (const language of ["pl", "de"] as const) {
     }
   })
 }
+
+test("starts a fresh manual obligation after a successful save", async ({
+  page,
+}) => {
+  await workspace(page, "en", "light")
+  const submissions: unknown[] = []
+  await page.route(/\/obligations\/?(?:\?|$)/, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback()
+    submissions.push(route.request().postDataJSON())
+    await route.fulfill({ json: { key: "ELEC-2026-10" } })
+  })
+  await page.goto(`/ledgers/${ledgerId}?year=2026&month=10`)
+
+  const trigger = page.getByRole("button", {
+    name: "New obligation",
+    exact: true,
+  })
+  const dialog = page.getByRole("dialog", { name: "Create manual obligation" })
+  const category = dialog.getByLabel("Category", { exact: true })
+  const period = dialog.getByLabel("Billing period")
+  const amount = dialog.getByLabel("Current amount")
+  const issueDate = dialog.getByLabel("Issue date")
+  const dueDate = dialog.getByLabel("Due date")
+  const notesToggle = dialog.getByText("Notes (optional)", { exact: true })
+  const notes = dialog.getByLabel("Notes", { exact: true })
+
+  await trigger.click()
+  await category.selectOption("ELEC")
+  await amount.fill("120")
+  await issueDate.fill("2026-10-25")
+  await dueDate.fill("2026-11-03")
+  await notesToggle.click()
+  await notes.fill("October invoice")
+  await dialog.getByRole("radio", { name: "Ready", exact: true }).check()
+  await dialog.getByRole("button", { name: "Create as ready" }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await trigger.click()
+  await expect(category).toHaveValue("")
+  await expect(period).toHaveValue("2026-10")
+  await expect(amount).toHaveValue("")
+  await expect(issueDate).toHaveValue("")
+  await expect(dueDate).toHaveValue("")
+  await expect(notes).toBeHidden()
+  await notesToggle.click()
+  await expect(notes).toHaveValue("")
+  await expect(
+    dialog.getByRole("radio", { name: "Complete later" }),
+  ).toBeChecked()
+  const save = dialog.getByRole("button", { name: "Save for completion" })
+  await expect(save).toBeDisabled()
+  await category.selectOption("ELEC")
+  await period.fill("2026-11")
+  await save.click()
+  await expect(dialog).toHaveCount(0)
+
+  expect(submissions).toEqual([
+    {
+      category_code: "ELEC",
+      period: { year: 2026, month: 10 },
+      data_ready: true,
+      current_amount: "120",
+      issue_date: "2026-10-25",
+      due_date: "2026-11-03",
+      notes: "October invoice",
+    },
+    {
+      category_code: "ELEC",
+      period: { year: 2026, month: 11 },
+      data_ready: false,
+    },
+  ])
+})
