@@ -164,7 +164,7 @@ export function CreateCategoryDialog({
                 name="data_source_policy"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>
+                    <FormLabel required>
                       {i18n.t("app:categories.category_mode")}
                     </FormLabel>
                     <Select
@@ -182,7 +182,7 @@ export function CreateCategoryDialog({
                       value={field.value}
                     >
                       <FormControl>
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger aria-required="true" className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                       </FormControl>
@@ -239,10 +239,16 @@ export function CreateCategoryDialog({
               name="category_group_id"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{i18n.t("app:categories.group")}</FormLabel>
+                  <FormLabel required>
+                    {i18n.t("app:categories.group")}
+                  </FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger
+                        ref={field.ref}
+                        aria-required="true"
+                        className="w-full"
+                      >
                         <SelectValue
                           placeholder={i18n.t("app:categories.choose_a_group")}
                         />
@@ -265,9 +271,12 @@ export function CreateCategoryDialog({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{i18n.t("app:categories.name")}</FormLabel>
+                  <FormLabel required>
+                    {i18n.t("app:categories.name")}
+                  </FormLabel>
                   <FormControl>
                     <Input
+                      aria-required="true"
                       placeholder={i18n.t("app:categories.electricity")}
                       {...field}
                     />
@@ -299,9 +308,12 @@ export function CreateCategoryDialog({
               name="code"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{i18n.t("app:categories.code")}</FormLabel>
+                  <FormLabel required>
+                    {i18n.t("app:categories.code")}
+                  </FormLabel>
                   <FormControl>
                     <Input
+                      aria-required="true"
                       placeholder="ELEC"
                       maxLength={4}
                       {...field}

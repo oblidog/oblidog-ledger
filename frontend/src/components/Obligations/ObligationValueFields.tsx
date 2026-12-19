@@ -3,18 +3,22 @@ import { useTranslation } from "react-i18next"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { i18n } from "@/i18n"
+import { ObligationFieldError } from "./ObligationFieldError"
 
 type ValueFieldsProps = {
   idPrefix: string
   currency?: string | null
   dataReady?: boolean
   currentAmount: string
-  setCurrentAmount: (value: string) => void
+  onAmountChange: (value: string, badInput: boolean) => void
   issueDate: string
   setIssueDate: (value: string) => void
   dueDate: string
   setDueDate: (value: string) => void
   dueDateLimits: { min: string; max: string }
+  amountError?: string
+  issueDateError?: string
+  dueDateError?: string
   notes: string
   setNotes: (value: string) => void
 }
@@ -24,34 +28,49 @@ export function ObligationAmountField({
   currency,
   dataReady = false,
   currentAmount,
-  setCurrentAmount,
+  onAmountChange,
+  amountError,
 }: Pick<
   ValueFieldsProps,
-  "idPrefix" | "currency" | "dataReady" | "currentAmount" | "setCurrentAmount"
+  | "idPrefix"
+  | "currency"
+  | "dataReady"
+  | "currentAmount"
+  | "onAmountChange"
+  | "amountError"
 >) {
   useTranslation()
   return (
     <div className="space-y-2">
-      <Label htmlFor={`${idPrefix}-current-amount`}>
+      <Label htmlFor={`${idPrefix}-current-amount`} required={dataReady}>
         {i18n.t("app:obligations.current_amount")}
-        {dataReady ? " *" : ""}
       </Label>
       <div className="relative">
         <Input
           id={`${idPrefix}-current-amount`}
           type="number"
+          aria-invalid={!!amountError}
+          aria-describedby={
+            amountError ? `${idPrefix}-current-amount-error` : undefined
+          }
           aria-required={dataReady || undefined}
           min="0"
           step="0.01"
           inputMode="decimal"
           className="pr-14 text-right tabular-nums"
           value={currentAmount}
-          onChange={(event) => setCurrentAmount(event.target.value)}
+          onInput={({ currentTarget }) =>
+            onAmountChange(currentTarget.value, currentTarget.validity.badInput)
+          }
         />
         <span className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-medium">
           {currency ?? "—"}
         </span>
       </div>
+      <ObligationFieldError
+        id={`${idPrefix}-current-amount-error`}
+        message={amountError}
+      />
     </div>
   )
 }
@@ -61,9 +80,10 @@ export function ObligationIssueDateField({
   issueDate,
   setIssueDate,
   dueDate,
+  issueDateError,
 }: Pick<
   ValueFieldsProps,
-  "idPrefix" | "issueDate" | "setIssueDate" | "dueDate"
+  "idPrefix" | "issueDate" | "setIssueDate" | "dueDate" | "issueDateError"
 >) {
   useTranslation()
   return (
@@ -74,9 +94,17 @@ export function ObligationIssueDateField({
       <Input
         id={`${idPrefix}-issue-date`}
         type="date"
+        aria-invalid={!!issueDateError}
+        aria-describedby={
+          issueDateError ? `${idPrefix}-issue-date-error` : undefined
+        }
         max={dueDate || undefined}
         value={issueDate}
         onChange={(event) => setIssueDate(event.target.value)}
+      />
+      <ObligationFieldError
+        id={`${idPrefix}-issue-date-error`}
+        message={issueDateError}
       />
     </div>
   )
@@ -89,6 +117,7 @@ export function ObligationDueDateField({
   dueDate,
   setDueDate,
   dueDateLimits,
+  dueDateError,
   children,
   describedBy,
 }: Pick<
@@ -99,19 +128,24 @@ export function ObligationDueDateField({
   | "dueDate"
   | "setDueDate"
   | "dueDateLimits"
+  | "dueDateError"
 > & { children?: ReactNode; describedBy?: string }) {
   useTranslation()
   return (
     <div className="space-y-2">
-      <Label htmlFor={`${idPrefix}-due-date`}>
+      <Label htmlFor={`${idPrefix}-due-date`} required={dataReady}>
         {i18n.t("app:obligations.due_date")}
-        {dataReady ? " *" : ""}
       </Label>
       <Input
         id={`${idPrefix}-due-date`}
         type="date"
+        aria-invalid={!!dueDateError}
+        aria-describedby={
+          [describedBy, dueDateError ? `${idPrefix}-due-date-error` : undefined]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         aria-required={dataReady || undefined}
-        aria-describedby={describedBy}
         min={
           issueDate && issueDate > dueDateLimits.min
             ? issueDate
@@ -122,6 +156,10 @@ export function ObligationDueDateField({
         onChange={(event) => setDueDate(event.target.value)}
       />
       {children}
+      <ObligationFieldError
+        id={`${idPrefix}-due-date-error`}
+        message={dueDateError}
+      />
     </div>
   )
 }

@@ -79,10 +79,10 @@ export function CurrencyField<T extends FieldValues>({
       name={"currency" as Path<T>}
       render={({ field }) => (
         <FormItem>
-          <FormLabel>{i18n.t("app:categories.currency")}</FormLabel>
+          <FormLabel required>{i18n.t("app:categories.currency")}</FormLabel>
           <Select onValueChange={field.onChange} value={field.value as string}>
             <FormControl>
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-required="true" className="w-full">
                 <SelectValue />
               </SelectTrigger>
             </FormControl>

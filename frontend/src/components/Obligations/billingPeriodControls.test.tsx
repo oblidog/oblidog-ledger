@@ -84,6 +84,7 @@ test.each([1970, 2199, 1969, 2200])(
       root!.render(
         <QueryClientProvider client={client!}>
           <Create
+            onOpenExisting={() => {}}
             ledgerId="ledger"
             defaultPeriod={{ year, month: 1 }}
             onSuccess={mock()}
@@ -211,6 +212,7 @@ test.each(["automatic_collection", "scheduled_transfer"] as const)(
       root!.render(
         <QueryClientProvider client={client!}>
           <Create
+            onOpenExisting={() => {}}
             ledgerId="ledger"
             defaultPeriod={{ year: 2026, month: 11 }}
             onError={mock()}
@@ -370,6 +372,7 @@ test("new obligation shows the category default and allows an explicit manual ov
     root!.render(
       <QueryClientProvider client={client!}>
         <Create
+          onOpenExisting={() => {}}
           ledgerId="ledger"
           defaultPeriod={{ year: 2026, month: 11 }}
           firstPayment={{

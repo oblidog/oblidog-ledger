@@ -425,10 +425,15 @@ for (const viewport of [
     const close = category.getByRole("button", { name: "Close", exact: true })
 
     await submit.click()
-    const name = category.getByLabel("Name", { exact: true })
+    const groupControl = category.getByRole("combobox", {
+      name: "Group",
+      exact: true,
+    })
+    const name = category.getByRole("textbox", { name: "Name", exact: true })
     await expect(name).toHaveAttribute("aria-invalid", "true")
-    await expect(name).toBeFocused()
-    await expect(name).toBeInViewport({ ratio: 1 })
+    await expect(groupControl).toHaveAttribute("aria-invalid", "true")
+    await expect(groupControl).toBeFocused()
+    await expect(groupControl).toBeInViewport({ ratio: 1 })
 
     // Scroll inside the long form and verify that the dialog controls stay put.
     await body.evaluate((element) => {
@@ -460,15 +465,20 @@ for (const viewport of [
       expect(cancelBox.width).toBeCloseTo(submitBox.width)
     }
 
-    // The form model focuses invalid input even if it is above the scroll position.
+    // The earliest error is brought back into view after scrolling.
     await submit.click()
-    await expect(name).toBeFocused()
-    const nameBox = (await name.boundingBox())!
+    await expect(groupControl).toBeFocused()
+    const groupBox = (await groupControl.boundingBox())!
     const bodyBox = (await body.boundingBox())!
-    expect(nameBox.y).toBeGreaterThanOrEqual(bodyBox.y)
-    expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(
+    expect(groupBox.y).toBeGreaterThanOrEqual(bodyBox.y)
+    expect(groupBox.y + groupBox.height).toBeLessThanOrEqual(
       bodyBox.y + bodyBox.height,
     )
+    await page.keyboard.press("Enter")
+    await page.getByRole("option", { name: "Household", exact: true }).click()
+    await expect(groupControl).toHaveAttribute("aria-invalid", "false")
+    await submit.click()
+    await expect(name).toBeFocused()
     await page.keyboard.press("Escape")
     await expect(category).toBeHidden()
     await expect(categoryTrigger).toBeFocused()
@@ -583,6 +593,7 @@ for (const language of ["pl", "de"] as const) {
       language === "pl"
         ? {
             trigger: "Nowe zobowiązanie",
+            negative: "Wpisz kwotę równą zero lub większą.",
             dialog: "Utwórz ręczne zobowiązanie",
             save: "Zapisz do uzupełnienia",
             automatic: "Automatyczne pobranie",
@@ -591,6 +602,7 @@ for (const language of ["pl", "de"] as const) {
           }
         : {
             trigger: "Neue Zahlungsverpflichtung",
+            negative: "Gib einen Betrag von null oder mehr ein.",
             dialog: "Manuelle Zahlungsverpflichtung erstellen",
             save: "Zur späteren Ergänzung speichern",
             automatic: "Automatischer Einzug",
@@ -664,6 +676,13 @@ for (const language of ["pl", "de"] as const) {
           expect(next.y).toBeCloseTo(first.y, 0)
         }
       }
+      const amount = dialog.locator("#obligation-current-amount")
+      await amount.fill("-1")
+      await expect(amount).toHaveAccessibleDescription(labels.negative)
+      await expect(save).toBeDisabled()
+      await amount.fill("")
+      await expect(amount).toHaveAttribute("aria-invalid", "false")
+      await expect(save).toBeEnabled()
       await expect(save).toBeInViewport({ ratio: 1 })
       expect(
         await dialog
