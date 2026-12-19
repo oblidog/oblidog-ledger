@@ -105,7 +105,7 @@ test.each([1970, 2199, 1969, 2200])(
     const button = [...browser.document.querySelectorAll("button")].find(
       (element) =>
         element.textContent?.includes(
-          i18n.t("app:obligations.create_obligation"),
+          i18n.t("app:obligations.save_for_completion"),
         ),
     )!
     expect(button.disabled).toBe(year < 1970 || year > 2199)
@@ -257,11 +257,11 @@ test.each(["automatic_collection", "scheduled_transfer"] as const)(
       expect(option).toBeDefined()
       option!.click()
     })
-    await clickButton(i18n.t("app:obligations.create_obligation"))
+    await clickButton(i18n.t("app:obligations.save_for_completion"))
     expect(onSuccess).toHaveBeenCalledTimes(1)
     await clickButton(i18n.t("app:obligations.new_obligation"))
     await chooseCategory("RENT")
-    await clickButton(i18n.t("app:obligations.create_obligation"))
+    await clickButton(i18n.t("app:obligations.save_for_completion"))
     expect(create).toHaveBeenCalledTimes(2)
     expect(create.mock.calls[0][0].requestBody.payment_execution).toBe(
       execution,
@@ -413,7 +413,7 @@ test("new obligation shows the category default and allows an explicit manual ov
       .find(
         (button) =>
           button.textContent?.trim() ===
-          i18n.t("app:obligations.create_obligation"),
+          i18n.t("app:obligations.save_for_completion"),
       )!
       .click(),
   )

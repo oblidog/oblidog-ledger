@@ -290,10 +290,10 @@ test("creates the first recurring payment through the ordinary forms and reopens
     dialog.getByLabel("Billing period", { exact: true }),
   ).toHaveValue("2026-11")
   await expect(
-    dialog.getByText(/when the amount and due date are confirmed/),
+    dialog.getByText(/Save the details you have and complete them later/),
   ).toBeVisible()
   await dialog
-    .getByRole("button", { name: "Create obligation", exact: true })
+    .getByRole("button", { name: "Save for completion", exact: true })
     .click()
   await expect(
     dialog.getByRole("heading", { name: category.name }),
@@ -399,7 +399,7 @@ test("forgets a started guide when it is turned off", async ({ page }) => {
     .getByRole("link", { name: `First payment for ${category.name}` })
     .click()
   await dialog
-    .getByRole("button", { name: "Create obligation", exact: true })
+    .getByRole("button", { name: "Save for completion", exact: true })
     .click()
   await expect(
     dialog.getByRole("heading", { name: category.name }),
@@ -520,7 +520,7 @@ test("demo guide keeps a missing hybrid payment read-only when demo writes are e
   await expect(
     page
       .getByRole("dialog")
-      .getByRole("button", { name: "Create obligation", exact: true }),
+      .getByRole("button", { name: "Save for completion", exact: true }),
   ).toBeVisible()
   expect(submissions).toHaveLength(0)
 })
@@ -534,13 +534,14 @@ test("opens the obligation if the scheduler creates it before form submission", 
   )
   const dialog = page.getByRole("dialog")
   await dialog
-    .getByRole("button", { name: "Create obligation", exact: true })
+    .getByRole("button", { name: "Save for completion", exact: true })
     .click()
   await expect(
     dialog.getByRole("heading", { name: category.name }),
   ).toBeVisible()
   expect(submissions).toHaveLength(1)
   await dialog.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(dialog).toHaveCount(0)
   const row = page
     .getByTestId(/obligation-(row|card)$/)
     .filter({ hasText: obligation.key })
