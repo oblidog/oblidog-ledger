@@ -472,6 +472,18 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
   await dialog.getByLabel("Category", { exact: true }).selectOption("WATR")
   await expect(dialog.locator('option[value="AUTO"]')).toHaveCount(0)
   await expect(dialog.getByLabel("Billing period")).toHaveValue("2026-10")
+  const amount = dialog.getByLabel("Current amount")
+  const saveIncomplete = dialog.getByRole("button", {
+    name: "Save for completion",
+  })
+  await expect(saveIncomplete).toBeEnabled()
+  await amount.pressSequentially("1e")
+  await expect(amount).toHaveAccessibleDescription("Enter a valid number.")
+  await expect(saveIncomplete).toBeDisabled()
+  await amount.press("Backspace")
+  await expect(saveIncomplete).toBeEnabled()
+  await amount.fill("")
+  await expect(saveIncomplete).toBeEnabled()
   await dialog.getByRole("radio", { name: "Ready", exact: true }).check()
   const submit = dialog.getByRole("button", { name: "Create as ready" })
   await expect(submit).toBeDisabled()
@@ -530,6 +542,7 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
 test("a December Rent conflict preserves input and opens the existing obligation", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   const { obligation } = await mockWorkspace(page)
   const existing = {
     ...obligation,
@@ -582,11 +595,12 @@ test("a December Rent conflict preserves input and opens the existing obligation
   await expect(conflict).toHaveText(
     "An obligation already exists for this category and billing period.",
   )
+  await expect(conflict).toBeInViewport({ ratio: 1 })
   await expect(amount).toHaveValue("120")
   const openExisting = dialog.getByRole("button", {
     name: "Open existing obligation",
   })
-  await expect(openExisting).toBeVisible()
+  await expect(openExisting).toBeInViewport({ ratio: 1 })
 
   await period.fill("2027-01")
   await expect(conflict).toHaveCount(0)
@@ -598,4 +612,39 @@ test("a December Rent conflict preserves input and opens the existing obligation
       .getByRole("dialog")
       .getByRole("heading", { name: "Rent", exact: true }),
   ).toBeVisible()
+})
+
+test("an invalid number cannot erase the stored amount in edit", async ({
+  page,
+}) => {
+  const { obligation, mutations } = await mockWorkspace(page, {
+    lifecycle: "collecting_data",
+  })
+  await openWorkspace(page)
+  const item = page
+    .getByTestId(/obligation-(row|card)$/)
+    .filter({ hasText: key })
+  await item.getByText(name, { exact: true }).click()
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Edit", exact: true })
+    .click()
+  const edit = page.getByRole("dialog", { name: "Edit obligation" })
+  const amount = edit.getByLabel("Current amount", { exact: true })
+  const save = edit.getByRole("button", { name: "Save changes" })
+  await expect(amount).toHaveValue("125.00")
+  await amount.fill("")
+  await amount.pressSequentially("1e")
+  await expect(amount).toHaveAccessibleDescription("Enter a valid number.")
+  await expect(save).toBeDisabled()
+  expect(mutations).toHaveLength(0)
+  expect(obligation.current_amount).toBe("125.00")
+
+  await amount.press("Backspace")
+  await expect(amount).toHaveAttribute("aria-invalid", "false")
+  await amount.fill("")
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(edit).toHaveCount(0)
+  expect(obligation.current_amount).toBeNull()
 })

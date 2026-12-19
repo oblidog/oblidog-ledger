@@ -41,6 +41,7 @@ export function EditObligationDialog({
   useTranslation()
 
   const [currentAmount, setCurrentAmount] = useState("")
+  const [amountBadInput, setAmountBadInput] = useState(false)
   const [issueDate, setIssueDate] = useState("")
   const [dueDate, setDueDate] = useState("")
   const [paymentExecution, setPaymentExecution] =
@@ -63,6 +64,7 @@ export function EditObligationDialog({
       return
     }
     setCurrentAmount(originalCurrentAmount)
+    setAmountBadInput(false)
     setIssueDate(originalIssueDate)
     setDueDate(originalDueDate)
     setNotes(originalNotes)
@@ -82,6 +84,7 @@ export function EditObligationDialog({
     (dueDate < dueDateLimits.min || dueDate > dueDateLimits.max)
   const valueErrors = obligationValueErrors({
     currentAmount,
+    amountBadInput,
     issueDate,
     dueDate,
     dueDateOutOfRange,
@@ -157,7 +160,10 @@ export function EditObligationDialog({
             idPrefix="edit-obligation"
             currency={obligation.currency}
             currentAmount={currentAmount}
-            setCurrentAmount={setCurrentAmount}
+            onAmountChange={(value, badInput) => {
+              setCurrentAmount(value)
+              setAmountBadInput(badInput)
+            }}
             issueDate={issueDate}
             setIssueDate={setIssueDate}
             dueDate={dueDate}

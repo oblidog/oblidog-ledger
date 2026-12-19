@@ -26,6 +26,7 @@ type FormDialogProps = Pick<
   description: string
   width?: keyof typeof widths
   onSubmit?: ComponentProps<"form">["onSubmit"]
+  feedback?: ReactNode
   action: ReactNode
   children: ReactNode
 }
@@ -36,6 +37,7 @@ export function FormDialog({
   width = "compact",
   onCloseAutoFocus,
   onSubmit,
+  feedback,
   action,
   children,
 }: FormDialogProps) {
@@ -50,6 +52,7 @@ export function FormDialog({
         {children}
       </div>
       <DialogFooter className="shrink-0 flex-col border-t px-4 py-3 sm:flex-wrap sm:px-6 [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:whitespace-normal sm:[&>button]:min-h-9">
+        {feedback}
         <DialogClose asChild>
           <Button type="button" variant="outline">
             {t("actions.cancel")}

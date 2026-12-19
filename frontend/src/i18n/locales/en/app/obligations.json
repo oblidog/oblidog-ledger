@@ -121,6 +121,7 @@
   "complete_later": "Complete later",
   "complete_later_help": "Save the details you have and complete them later.",
   "ready_requires_amount_and_due_date": "A confirmed amount and due date are required.",
+  "amount_must_be_a_number": "Enter a valid number.",
   "amount_must_be_nonnegative": "Enter an amount of zero or more.",
   "amount_required": "Enter an amount.",
   "due_date_outside_period": "Choose a due date within the range shown below.",

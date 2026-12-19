@@ -121,6 +121,7 @@
   "complete_later": "Später ergänzen",
   "complete_later_help": "Vorhandene Angaben speichern und später ergänzen.",
   "ready_requires_amount_and_due_date": "Ein bestätigter Betrag und ein Fälligkeitsdatum sind erforderlich.",
+  "amount_must_be_a_number": "Gib eine gültige Zahl ein.",
   "amount_must_be_nonnegative": "Gib einen Betrag von null oder mehr ein.",
   "amount_required": "Gib einen Betrag ein.",
   "due_date_outside_period": "Wähle ein Fälligkeitsdatum im unten angegebenen Zeitraum.",

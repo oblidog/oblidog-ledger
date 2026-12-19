@@ -72,6 +72,7 @@ export function CreateObligationDialog({
   >(undefined)
   const [dataReady, setDataReady] = useState(false)
   const [currentAmount, setCurrentAmount] = useState("")
+  const [amountBadInput, setAmountBadInput] = useState(false)
   const [issueDate, setIssueDate] = useState("")
   const [dueDate, setDueDate] = useState("")
   const [notes, setNotes] = useState("")
@@ -111,6 +112,7 @@ export function CreateObligationDialog({
     (dueDate < dueDateLimits.min || dueDate > dueDateLimits.max)
   const valueErrors = obligationValueErrors({
     currentAmount,
+    amountBadInput,
     issueDate,
     dueDate,
     dueDateOutOfRange,
@@ -186,6 +188,7 @@ export function CreateObligationDialog({
         setCategoryCode("")
         setDataReady(false)
         setCurrentAmount("")
+        setAmountBadInput(false)
         setIssueDate("")
         setDueDate("")
         setNotes("")
@@ -203,6 +206,7 @@ export function CreateObligationDialog({
         if (firstPayment) {
           if (!next && !mutation.isPending) firstPayment.onClose()
         } else {
+          if (!next) setAmountBadInput(false)
           setDialogOpen(next)
         }
       }}
@@ -221,6 +225,27 @@ export function CreateObligationDialog({
         description={i18n.t(
           "app:obligations.choose_a_category_and_billing_period",
         )}
+        feedback={
+          activeConflict && (
+            <div className="space-y-2 sm:basis-full">
+              <p role="alert" className="text-sm text-destructive">
+                {i18n.t("app:obligations.duplicate_category_period")}
+              </p>
+              {existing.isSuccess && existing.data.key === activeConflict && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setDialogOpen(false)
+                    onOpenExisting(activeConflict)
+                  }}
+                >
+                  {i18n.t("app:obligations.open_existing_obligation")}
+                </Button>
+              )}
+            </div>
+          )
+        }
         action={
           <LoadingButton
             type="button"
@@ -337,7 +362,10 @@ export function CreateObligationDialog({
             dataReady={dataReady}
             amountError={valueErrors.amountError}
             currentAmount={currentAmount}
-            setCurrentAmount={setCurrentAmount}
+            onAmountChange={(value, badInput) => {
+              setCurrentAmount(value)
+              setAmountBadInput(badInput)
+            }}
           />
           <PaymentExecutionField
             value={
@@ -434,25 +462,6 @@ export function CreateObligationDialog({
               )}
             </p>
           </fieldset>
-          {activeConflict && (
-            <div className="space-y-2 sm:col-span-2">
-              <p role="alert" className="text-sm text-destructive">
-                {i18n.t("app:obligations.duplicate_category_period")}
-              </p>
-              {existing.isSuccess && existing.data.key === activeConflict && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setDialogOpen(false)
-                    onOpenExisting(activeConflict)
-                  }}
-                >
-                  {i18n.t("app:obligations.open_existing_obligation")}
-                </Button>
-              )}
-            </div>
-          )}
         </div>
       </FormDialog>
     </Dialog>

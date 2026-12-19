@@ -10,7 +10,7 @@ type ValueFieldsProps = {
   currency?: string | null
   dataReady?: boolean
   currentAmount: string
-  setCurrentAmount: (value: string) => void
+  onAmountChange: (value: string, badInput: boolean) => void
   issueDate: string
   setIssueDate: (value: string) => void
   dueDate: string
@@ -28,7 +28,7 @@ export function ObligationAmountField({
   currency,
   dataReady = false,
   currentAmount,
-  setCurrentAmount,
+  onAmountChange,
   amountError,
 }: Pick<
   ValueFieldsProps,
@@ -36,7 +36,7 @@ export function ObligationAmountField({
   | "currency"
   | "dataReady"
   | "currentAmount"
-  | "setCurrentAmount"
+  | "onAmountChange"
   | "amountError"
 >) {
   useTranslation()
@@ -59,7 +59,9 @@ export function ObligationAmountField({
           inputMode="decimal"
           className="pr-14 text-right tabular-nums"
           value={currentAmount}
-          onChange={(event) => setCurrentAmount(event.target.value)}
+          onInput={({ currentTarget }) =>
+            onAmountChange(currentTarget.value, currentTarget.validity.badInput)
+          }
         />
         <span className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-medium">
           {currency ?? "—"}
