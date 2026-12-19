@@ -235,6 +235,7 @@ export function ObligationWorkspace({
               }
               onError={showErrorToast}
               onSuccess={showSuccessToast}
+              onOpenExisting={setSelectedKey}
               firstPayment={
                 canCreateFirstPayment && firstKey && firstPaymentCategory
                   ? {

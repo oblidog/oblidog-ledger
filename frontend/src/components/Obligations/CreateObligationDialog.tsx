@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   CategoriesService,
+  type ObligationCreate,
   ObligationsService,
   type PaymentExecution,
 } from "@/client"
@@ -18,6 +19,7 @@ import { apiErrorPayload } from "@/i18n/apiErrors"
 import { formatDate } from "@/i18n/format"
 import { handleError } from "@/utils"
 import { categoryQueryKeys } from "../Categories/categoryQueryKeys"
+import { ObligationFieldError } from "./ObligationFieldError"
 import { PaymentExecutionField } from "./ObligationPaymentExecution"
 import {
   ObligationAmountField,
@@ -33,18 +35,21 @@ import {
   monthInputValue,
 } from "./obligationLogic"
 import { obligationQueryKeys } from "./obligationQueries"
+import { obligationValueErrors } from "./obligationValidation"
 
 export function CreateObligationDialog({
   ledgerId,
   defaultPeriod,
   onSuccess,
   onError,
+  onOpenExisting,
   firstPayment,
 }: {
   ledgerId: string
   defaultPeriod: { year: number; month: number }
   onSuccess: (message: string) => void
   onError: (message: string) => void
+  onOpenExisting: (key: string) => void
   firstPayment?: {
     categoryCode: string
     obligationKey: string
@@ -70,6 +75,7 @@ export function CreateObligationDialog({
   const [issueDate, setIssueDate] = useState("")
   const [dueDate, setDueDate] = useState("")
   const [notes, setNotes] = useState("")
+  const [conflictKey, setConflictKey] = useState<string | null>(null)
   useEffect(() => {
     if (!open) {
       return
@@ -87,7 +93,7 @@ export function CreateObligationDialog({
   const manualCategories = categories.data?.data.filter(
     (category) => category.data_source_policy !== "automatic",
   )
-  const selectedCategory = categories.data?.data.find(
+  const selectedCategory = manualCategories?.find(
     (category) => category.code === categoryCode,
   )
   const [year, month] = periodInput.split("-")
@@ -103,38 +109,72 @@ export function CreateObligationDialog({
   const dueDateOutOfRange =
     dueDate !== "" &&
     (dueDate < dueDateLimits.min || dueDate > dueDateLimits.max)
-  const issueDateAfterDueDate =
-    issueDate !== "" && dueDate !== "" && issueDate > dueDate
-  const mutation = useMutation({
-    mutationFn: () =>
-      ObligationsService.createObligation({
+  const valueErrors = obligationValueErrors({
+    currentAmount,
+    issueDate,
+    dueDate,
+    dueDateOutOfRange,
+    dataReady,
+  })
+  const periodError = validPeriod
+    ? undefined
+    : i18n.t(
+        periodInput
+          ? "app:obligations.supported_billing_years"
+          : "app:obligations.billing_period_required",
+      )
+  const categoryHelp = selectedCategory
+    ? undefined
+    : i18n.t(
+        categories.isPending
+          ? "app:obligations.loading_categories"
+          : categories.isError
+            ? "app:obligations.could_not_load_categories"
+            : !manualCategories?.length
+              ? "app:obligations.no_manual_categories"
+              : "app:obligations.category_required_to_save",
+      )
+  const activeConflict =
+    open && conflictKey === `${categoryCode}-${periodInput}`
+      ? conflictKey
+      : null
+  const existing = useQuery({
+    queryKey: obligationQueryKeys.detail(ledgerId, activeConflict),
+    queryFn: () =>
+      ObligationsService.readObligation({
         ledgerId,
-        requestBody: {
-          category_code: categoryCode,
-          period: { year: Number(year), month: Number(month) },
-          data_ready: dataReady,
-          payment_execution: paymentExecution,
-          current_amount: currentAmount || undefined,
-          issue_date: issueDate || undefined,
-          due_date: dueDate || undefined,
-          notes: notes || undefined,
-        },
+        obligationKey: activeConflict!,
       }),
-    onError: (error) => {
-      if (
-        firstPayment &&
-        apiErrorPayload(error)?.code === "obligation_conflict"
-      ) {
-        void queryClient.invalidateQueries({
-          queryKey: obligationQueryKeys.list(ledgerId),
-        })
-        firstPayment.onResolved(firstPayment.obligationKey)
+    enabled: activeConflict !== null,
+    retry: false,
+  })
+  const invalid =
+    !selectedCategory ||
+    !validPeriod ||
+    Object.values(valueErrors).some(Boolean)
+  const mutation = useMutation({
+    mutationFn: (requestBody: ObligationCreate) =>
+      ObligationsService.createObligation({ ledgerId, requestBody }),
+    onError: (error, requestBody) => {
+      if (apiErrorPayload(error)?.code === "obligation_conflict") {
+        if (firstPayment) {
+          void queryClient.invalidateQueries({
+            queryKey: obligationQueryKeys.list(ledgerId),
+          })
+          firstPayment.onResolved(firstPayment.obligationKey)
+        } else {
+          const { year, month } = requestBody.period
+          setConflictKey(
+            `${requestBody.category_code}-${monthInputValue(String(year), String(month))}`,
+          )
+        }
         return
       }
       handleError.call(onError, error)
     },
     onSuccess: (obligation) => {
       setPaymentExecution(undefined)
+      setConflictKey(null)
       onSuccess(i18n.t("app:obligations.obligation_created"))
       if (firstPayment) {
         queryClient.setQueryData(
@@ -185,18 +225,21 @@ export function CreateObligationDialog({
           <LoadingButton
             type="button"
             loading={mutation.isPending}
-            disabled={
-              !selectedCategory ||
-              !validPeriod ||
-              dueDateOutOfRange ||
-              issueDateAfterDueDate ||
-              (dataReady && (!currentAmount || !dueDate))
-            }
+            disabled={invalid}
             onClick={() => {
-              if (!validPeriod || submitLock.current) return
+              if (invalid || submitLock.current) return
               submitLock.current = true
               void mutation
-                .mutateAsync()
+                .mutateAsync({
+                  category_code: categoryCode,
+                  period: { year: periodYear, month: periodMonth },
+                  data_ready: dataReady,
+                  payment_execution: paymentExecution,
+                  current_amount: currentAmount || undefined,
+                  issue_date: issueDate || undefined,
+                  due_date: dueDate || undefined,
+                  notes: notes || undefined,
+                })
                 .catch(() => {})
                 .finally(() => {
                   submitLock.current = false
@@ -213,11 +256,15 @@ export function CreateObligationDialog({
       >
         <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="obligation-category">
+            <Label htmlFor="obligation-category" required>
               {i18n.t("app:obligations.category")}
             </Label>
             <select
               id="obligation-category"
+              aria-required="true"
+              aria-describedby={
+                categoryHelp ? "obligation-category-help" : undefined
+              }
               className="border-input bg-background text-foreground h-9 w-full rounded-md border px-3 text-sm"
               value={categoryCode}
               disabled={firstPayment !== undefined}
@@ -239,9 +286,17 @@ export function CreateObligationDialog({
                 </option>
               ))}
             </select>
+            {categoryHelp && (
+              <p
+                id="obligation-category-help"
+                className="text-sm text-muted-foreground"
+              >
+                {categoryHelp}
+              </p>
+            )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="obligation-period">
+            <Label htmlFor="obligation-period" required>
               {i18n.t("app:obligations.billing_period")}
             </Label>
             <Input
@@ -249,25 +304,38 @@ export function CreateObligationDialog({
               type="month"
               min={minBillingPeriod}
               max={maxBillingPeriod}
-              aria-invalid={periodInput !== "" && !validPeriod}
-              aria-describedby="obligation-period-help"
+              aria-required="true"
+              aria-invalid={!!periodError}
+              aria-describedby={
+                periodError
+                  ? "obligation-period-error"
+                  : "obligation-period-help"
+              }
               value={periodInput}
               readOnly={firstPayment !== undefined}
               onChange={(event) => {
                 setPeriodInput(event.target.value)
               }}
             />
-            <p
-              id="obligation-period-help"
-              className="text-sm text-muted-foreground"
-            >
-              {i18n.t("app:obligations.supported_billing_years")}
-            </p>
+            {periodError ? (
+              <ObligationFieldError
+                id="obligation-period-error"
+                message={periodError}
+              />
+            ) : (
+              <p
+                id="obligation-period-help"
+                className="text-sm text-muted-foreground"
+              >
+                {i18n.t("app:obligations.supported_billing_years")}
+              </p>
+            )}
           </div>
           <ObligationAmountField
             idPrefix="obligation"
             currency={selectedCategory?.currency}
             dataReady={dataReady}
+            amountError={valueErrors.amountError}
             currentAmount={currentAmount}
             setCurrentAmount={setCurrentAmount}
           />
@@ -286,6 +354,7 @@ export function CreateObligationDialog({
           <ObligationIssueDateField
             idPrefix="obligation"
             issueDate={issueDate}
+            issueDateError={valueErrors.issueDateError}
             setIssueDate={setIssueDate}
             dueDate={dueDate}
           />
@@ -294,6 +363,7 @@ export function CreateObligationDialog({
             dataReady={dataReady}
             issueDate={issueDate}
             dueDate={dueDate}
+            dueDateError={valueErrors.dueDateError}
             setDueDate={setDueDate}
             dueDateLimits={dueDateLimits}
             describedBy="obligation-due-date-range"
@@ -364,6 +434,25 @@ export function CreateObligationDialog({
               )}
             </p>
           </fieldset>
+          {activeConflict && (
+            <div className="space-y-2 sm:col-span-2">
+              <p role="alert" className="text-sm text-destructive">
+                {i18n.t("app:obligations.duplicate_category_period")}
+              </p>
+              {existing.isSuccess && existing.data.key === activeConflict && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setDialogOpen(false)
+                    onOpenExisting(activeConflict)
+                  }}
+                >
+                  {i18n.t("app:obligations.open_existing_obligation")}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </FormDialog>
     </Dialog>

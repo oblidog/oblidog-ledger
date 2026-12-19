@@ -21,6 +21,7 @@ import { ObligationValueFields } from "./ObligationValueFields"
 import { dueDateRange } from "./obligationLogic"
 import { touchDialogClasses } from "./obligationPresentation"
 import { obligationQueryKeys } from "./obligationQueries"
+import { obligationValueErrors } from "./obligationValidation"
 
 export function EditObligationDialog({
   ledgerId,
@@ -79,8 +80,13 @@ export function EditObligationDialog({
     dueDate !== originalDueDate &&
     dueDate !== "" &&
     (dueDate < dueDateLimits.min || dueDate > dueDateLimits.max)
-  const issueDateAfterDueDate =
-    issueDate !== "" && dueDate !== "" && issueDate > dueDate
+  const valueErrors = obligationValueErrors({
+    currentAmount,
+    issueDate,
+    dueDate,
+    dueDateOutOfRange,
+  })
+  const invalid = Object.values(valueErrors).some(Boolean)
   const hasChanges =
     currentAmount !== originalCurrentAmount ||
     issueDate !== originalIssueDate ||
@@ -157,6 +163,7 @@ export function EditObligationDialog({
             dueDate={dueDate}
             setDueDate={setDueDate}
             dueDateLimits={dueDateLimits}
+            {...valueErrors}
             notes={notes}
             setNotes={setNotes}
           />
@@ -165,12 +172,17 @@ export function EditObligationDialog({
             onChange={setPaymentExecution}
             disabled={mutation.isPending}
           />
+          {!hasChanges && (
+            <p className="text-sm text-muted-foreground">
+              {i18n.t("app:obligations.change_a_field_to_save")}
+            </p>
+          )}
           <LoadingButton
             className="min-h-11 w-full"
             loading={mutation.isPending}
-            disabled={!hasChanges || dueDateOutOfRange || issueDateAfterDueDate}
+            disabled={!hasChanges || invalid}
             onClick={() => {
-              if (submitLock.current) return
+              if (!hasChanges || invalid || submitLock.current) return
               submitLock.current = true
               void mutation
                 .mutateAsync()

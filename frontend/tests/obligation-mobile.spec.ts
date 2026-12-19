@@ -475,7 +475,17 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
   await dialog.getByRole("radio", { name: "Ready", exact: true }).check()
   const submit = dialog.getByRole("button", { name: "Create as ready" })
   await expect(submit).toBeDisabled()
+  await expect(dialog.getByLabel("Current amount")).toHaveAccessibleDescription(
+    "Enter an amount.",
+  )
+  await expect(dialog.getByLabel("Due date")).toHaveAccessibleDescription(
+    /Enter a due date/,
+  )
   await dialog.getByLabel("Current amount").fill("0")
+  await expect(dialog.getByLabel("Current amount")).toHaveAttribute(
+    "aria-invalid",
+    "false",
+  )
   await expect(submit).toBeDisabled()
   await dialog.getByLabel("Issue date").fill("2026-10-05")
   await expect(dialog.getByLabel("Due date")).toHaveAttribute(
@@ -515,4 +525,77 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
     notes: "Invoice notes",
   })
   await expect.poll(() => listReads).toBeGreaterThan(before)
+})
+
+test("a December Rent conflict preserves input and opens the existing obligation", async ({
+  page,
+}) => {
+  const { obligation } = await mockWorkspace(page)
+  const existing = {
+    ...obligation,
+    key: "RENT-2026-12",
+    name: "Rent",
+    category_code: "RENT",
+    period: { year: 2026, month: 12 },
+  }
+  await page.route(/\/categories\/?(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: "rent",
+            code: "RENT",
+            name: "Rent",
+            currency: "EUR",
+            data_source_policy: "manual",
+          },
+        ],
+        count: 1,
+      },
+    }),
+  )
+  await page.route(/\/obligations\/?(?:\?|$)/, (route) =>
+    route.request().method() !== "POST"
+      ? route.fallback()
+      : route.fulfill({
+          status: 409,
+          json: {
+            code: "obligation_conflict",
+            detail: "Obligation already exists",
+          },
+        }),
+  )
+  await page.route(/\/obligations\/RENT-2026-12\/?(?:\?|$)/, (route) =>
+    route.fulfill({ json: existing }),
+  )
+  await openWorkspace(page)
+  await page.getByRole("button", { name: "New obligation" }).click()
+  const dialog = page.getByRole("dialog", { name: "Create manual obligation" })
+  const period = dialog.getByLabel("Billing period")
+  const amount = dialog.getByLabel("Current amount")
+
+  await dialog.getByLabel("Category", { exact: true }).selectOption("RENT")
+  await period.fill("2026-12")
+  await amount.fill("120")
+  await dialog.getByRole("button", { name: "Save for completion" }).click()
+  const conflict = dialog.getByRole("alert")
+  await expect(conflict).toHaveText(
+    "An obligation already exists for this category and billing period.",
+  )
+  await expect(amount).toHaveValue("120")
+  const openExisting = dialog.getByRole("button", {
+    name: "Open existing obligation",
+  })
+  await expect(openExisting).toBeVisible()
+
+  await period.fill("2027-01")
+  await expect(conflict).toHaveCount(0)
+  await period.fill("2026-12")
+  await openExisting.click()
+  await expect(dialog).toBeHidden()
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByRole("heading", { name: "Rent", exact: true }),
+  ).toBeVisible()
 })
