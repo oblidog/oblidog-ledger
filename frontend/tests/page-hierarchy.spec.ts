@@ -352,3 +352,426 @@ test("category edit adapts its fields and save action to the viewport", async ({
     dialog.getByText("Electric Company", { exact: true }),
   ).toBeVisible()
 })
+
+for (const viewport of [
+  { width: 1366, height: 768 },
+  { width: 390, height: 844 },
+]) {
+  test(`form dialog controls stay visible at ${viewport.width} × ${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport)
+    await workspace(page, "en", "light")
+    await page.goto(`/ledgers/${ledgerId}/categories`)
+
+    const groupTrigger = page.getByRole("button", {
+      name: "New group",
+      exact: true,
+    })
+    await groupTrigger.click()
+    const group = page.getByRole("dialog", { name: "Create category group" })
+    const groupBody = group.locator('[data-slot="form-dialog-body"]')
+    await expect(
+      group.getByRole("button", { name: "Create group", exact: true }),
+    ).toBeInViewport({ ratio: 1 })
+    expect(
+      await groupBody.evaluate((body) => body.scrollHeight - body.clientHeight),
+    ).toBeLessThanOrEqual(1)
+    const cancelGroup = group.getByRole("button", {
+      name: "Cancel",
+      exact: true,
+    })
+    if (viewport.width < 640) {
+      await group
+        .getByRole("textbox", { name: "Description", exact: true })
+        .focus()
+      await page.keyboard.press("Tab")
+      await expect(cancelGroup).toBeFocused()
+      await page.keyboard.press("Tab")
+      await expect(
+        group.getByRole("button", { name: "Create group", exact: true }),
+      ).toBeFocused()
+    }
+    await cancelGroup.click()
+    await expect(groupTrigger).toBeFocused()
+
+    const categoryTrigger = page.getByRole("button", {
+      name: "New category",
+      exact: true,
+    })
+    await categoryTrigger.click()
+    const category = page.getByRole("dialog", {
+      name: "Create category",
+      exact: true,
+    })
+    const body = category.locator('[data-slot="form-dialog-body"]')
+    const submit = category.getByRole("button", {
+      name: "Create category",
+      exact: true,
+    })
+    const cancel = category.getByRole("button", { name: "Cancel", exact: true })
+    await expect
+      .poll(async () => {
+        const box = await cancel.boundingBox()
+        return box ? box.width - box.height : 0
+      })
+      .toBeGreaterThan(0)
+    await expect
+      .poll(() =>
+        cancel.evaluate((button) => button.scrollWidth <= button.clientWidth),
+      )
+      .toBe(true)
+    const heading = category.getByRole("heading", { name: "Create category" })
+    const close = category.getByRole("button", { name: "Close", exact: true })
+
+    await submit.click()
+    const groupControl = category.getByRole("combobox", {
+      name: "Group",
+      exact: true,
+    })
+    const name = category.getByRole("textbox", { name: "Name", exact: true })
+    await expect(name).toHaveAttribute("aria-invalid", "true")
+    await expect(groupControl).toHaveAttribute("aria-invalid", "true")
+    await expect(groupControl).toBeFocused()
+    await expect(groupControl).toBeInViewport({ ratio: 1 })
+
+    // Scroll inside the long form and verify that the dialog controls stay put.
+    await body.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+    })
+    await expect
+      .poll(() => body.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0)
+    await expect(heading).toBeInViewport({ ratio: 1 })
+    await expect(close).toBeInViewport({ ratio: 1 })
+    await expect(cancel).toBeInViewport({ ratio: 1 })
+    await expect(submit).toBeInViewport({ ratio: 1 })
+    expect(
+      await category.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1)
+    expect(
+      await body.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1)
+    const cancelBox = (await cancel.boundingBox())!
+    const submitBox = (await submit.boundingBox())!
+    if (viewport.width >= 640) {
+      expect(cancelBox.x + cancelBox.width).toBeLessThan(submitBox.x)
+    } else {
+      expect(cancelBox.y + cancelBox.height).toBeLessThan(submitBox.y)
+      expect(cancelBox.width).toBeCloseTo(submitBox.width)
+    }
+
+    // The earliest error is brought back into view after scrolling.
+    await submit.click()
+    await expect(groupControl).toBeFocused()
+    const groupBox = (await groupControl.boundingBox())!
+    const bodyBox = (await body.boundingBox())!
+    expect(groupBox.y).toBeGreaterThanOrEqual(bodyBox.y)
+    expect(groupBox.y + groupBox.height).toBeLessThanOrEqual(
+      bodyBox.y + bodyBox.height,
+    )
+    await page.keyboard.press("Enter")
+    await page.getByRole("option", { name: "Household", exact: true }).click()
+    await expect(groupControl).toHaveAttribute("aria-invalid", "false")
+    await submit.click()
+    await expect(name).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(category).toBeHidden()
+    await expect(categoryTrigger).toBeFocused()
+  })
+}
+
+test("medium and wide form dialogs keep side margins on tablets", async ({
+  page,
+}) => {
+  const width = 720
+  await page.setViewportSize({ width, height: 900 })
+  await workspace(page, "en", "light")
+
+  const expectSideMargins = async (name: string) => {
+    const dialog = page.getByRole("dialog", { name, exact: true })
+    await expect(dialog).toBeVisible()
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox()
+        if (!box) return 0
+        return Math.round(Math.min(box.x, width - box.x - box.width))
+      })
+      .toBeGreaterThanOrEqual(16)
+  }
+
+  await page.goto(`/ledgers/${ledgerId}`)
+  await page
+    .getByRole("button", { name: "New obligation", exact: true })
+    .click()
+  await expectSideMargins("Create manual obligation")
+
+  await page.goto(`/ledgers/${ledgerId}/categories`)
+  await page
+    .getByRole("button", { name: "More actions for Electricity" })
+    .click()
+  await page.getByRole("menuitem", { name: "Edit category" }).click()
+  await expectSideMargins("Edit category")
+})
+
+test("category creation shares the responsive layout and keeps all modes usable in German", async ({
+  isMobile,
+  page,
+}) => {
+  await page.setViewportSize(
+    isMobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
+  )
+  await workspace(page, "de", "light")
+  await page.goto(`/ledgers/${ledgerId}/categories`)
+  await page
+    .getByRole("button", { name: "Neue Kategorie", exact: true })
+    .click()
+
+  const dialog = page.getByRole("dialog", { name: "Kategorie erstellen" })
+  const save = dialog.getByRole("button", { name: "Kategorie erstellen" })
+  const name = dialog.getByRole("textbox", { name: "Name", exact: true })
+  const code = dialog.getByRole("textbox", { name: "Code", exact: true })
+  const mode = dialog.getByRole("combobox", { name: "Kategoriemodus" })
+  const currency = dialog.getByRole("combobox", { name: "Währung" })
+  const due = dialog.getByLabel("Erste Fälligkeit")
+  const automaticCollection = dialog.getByRole("checkbox", {
+    name: "Zahlungen werden automatisch eingezogen",
+  })
+
+  await save.click()
+  await expect(name).toHaveAttribute("aria-invalid", "true")
+  await code.fill("gass")
+  await expect(code).toHaveValue("GASS")
+
+  for (const [label, scheduled] of [
+    ["Hybrid", true],
+    ["Manuell", false],
+    ["Automatisch", true],
+  ] as const) {
+    await mode.click()
+    await page.getByRole("option", { name: label, exact: true }).click()
+    await expect(mode).toHaveText(label)
+    if (scheduled) {
+      await expect(due).toBeVisible()
+    } else {
+      await expect(due).toHaveCount(0)
+    }
+    await expect(automaticCollection).toBeVisible()
+    await expect(save).toBeInViewport({ ratio: 1 })
+
+    const nameBox = (await name.boundingBox())!
+    const modeBox = (await mode.boundingBox())!
+    const currencyBox = (await currency.boundingBox())!
+    if (isMobile) {
+      expect(modeBox.x).toBeCloseTo(nameBox.x)
+      expect(currencyBox.x).toBeCloseTo(modeBox.x)
+      expect(currencyBox.y).toBeGreaterThan(modeBox.y)
+    } else {
+      expect(modeBox.x).toBeGreaterThan(nameBox.x + nameBox.width)
+      expect(currencyBox.x).toBeGreaterThan(modeBox.x + modeBox.width)
+      expect(currencyBox.y).toBeCloseTo(modeBox.y)
+    }
+
+    expect(
+      await dialog
+        .locator('[data-slot="form-dialog-body"]')
+        .evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(1)
+  }
+})
+
+for (const language of ["pl", "de"] as const) {
+  test(`${language}: manual obligation form preserves field order and payment defaults`, async ({
+    isMobile,
+    page,
+  }) => {
+    const labels =
+      language === "pl"
+        ? {
+            trigger: "Nowe zobowiązanie",
+            negative: "Wpisz kwotę równą zero lub większą.",
+            dialog: "Utwórz ręczne zobowiązanie",
+            save: "Zapisz do uzupełnienia",
+            automatic: "Automatyczne pobranie",
+            manual: "Płatność ręczna",
+            scheduled: "Przelew zaplanowany w banku",
+          }
+        : {
+            trigger: "Neue Zahlungsverpflichtung",
+            negative: "Gib einen Betrag von null oder mehr ein.",
+            dialog: "Manuelle Zahlungsverpflichtung erstellen",
+            save: "Zur späteren Ergänzung speichern",
+            automatic: "Automatischer Einzug",
+            manual: "Manuelle Zahlung",
+            scheduled: "Bei der Bank geplanter Überweisungsauftrag",
+          }
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
+    )
+    await workspace(page, language, "light")
+    await page.route(/\/categories\/?(?:\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          data: [{ ...electricityCategory, automatic_collection: true }],
+          count: 1,
+        },
+      }),
+    )
+    const submissions: unknown[] = []
+    await page.route(/\/obligations\/?(?:\?|$)/, async (route) => {
+      if (route.request().method() !== "POST") return route.fallback()
+      submissions.push(route.request().postDataJSON())
+      await route.fulfill({ json: { key: "ELEC-2026-10" } })
+    })
+    await page.goto(`/ledgers/${ledgerId}?year=2026&month=10`)
+
+    const dialog = page.getByRole("dialog", { name: labels.dialog })
+    const trigger = page.getByRole("button", {
+      name: labels.trigger,
+      exact: true,
+    })
+    const save = dialog.getByRole("button", { name: labels.save, exact: true })
+    const payment = dialog.locator("#obligation-payment-execution")
+    const choosePayment = async (label: string) => {
+      await payment.click()
+      await page.getByRole("option", { name: label, exact: true }).click()
+    }
+
+    for (const [month, paymentExecution] of [
+      [10, undefined],
+      [11, null],
+      [12, "scheduled_transfer"],
+    ] as const) {
+      await trigger.click()
+      const category = dialog.locator("#obligation-category")
+      const period = dialog.locator("#obligation-period")
+      await category.selectOption("ELEC")
+      await period.fill(`2026-${month}`)
+      await expect(payment).toHaveText(labels.automatic)
+      if (paymentExecution === null) await choosePayment(labels.manual)
+      if (paymentExecution === "scheduled_transfer")
+        await choosePayment(labels.scheduled)
+
+      const controls = await Promise.all(
+        [
+          category,
+          period,
+          dialog.locator("#obligation-current-amount"),
+          payment,
+          dialog.locator("#obligation-issue-date"),
+          dialog.locator("#obligation-due-date"),
+        ].map((field) => field.boundingBox()),
+      )
+      for (let index = 0; index < controls.length - 1; index++) {
+        const first = controls[index]!
+        const next = controls[index + 1]!
+        if (isMobile || index % 2 === 1) {
+          expect(next.y).toBeGreaterThan(first.y)
+        } else {
+          expect(next.x).toBeGreaterThan(first.x + first.width)
+          expect(next.y).toBeCloseTo(first.y, 0)
+        }
+      }
+      const amount = dialog.locator("#obligation-current-amount")
+      await amount.fill("-1")
+      await expect(amount).toHaveAccessibleDescription(labels.negative)
+      await expect(save).toBeDisabled()
+      await amount.fill("")
+      await expect(amount).toHaveAttribute("aria-invalid", "false")
+      await expect(save).toBeEnabled()
+      await expect(save).toBeInViewport({ ratio: 1 })
+      expect(
+        await dialog
+          .locator('[data-slot="form-dialog-body"]')
+          .evaluate((body) => body.scrollWidth - body.clientWidth),
+      ).toBeLessThanOrEqual(1)
+      await save.click()
+      await expect(dialog).toBeHidden()
+      expect(submissions.at(-1)).toEqual({
+        category_code: "ELEC",
+        period: { year: 2026, month },
+        data_ready: false,
+        ...(paymentExecution !== undefined && {
+          payment_execution: paymentExecution,
+        }),
+      })
+    }
+  })
+}
+
+test("starts a fresh manual obligation after a successful save", async ({
+  page,
+}) => {
+  await workspace(page, "en", "light")
+  const submissions: unknown[] = []
+  await page.route(/\/obligations\/?(?:\?|$)/, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback()
+    submissions.push(route.request().postDataJSON())
+    await route.fulfill({ json: { key: "ELEC-2026-10" } })
+  })
+  await page.goto(`/ledgers/${ledgerId}?year=2026&month=10`)
+
+  const trigger = page.getByRole("button", {
+    name: "New obligation",
+    exact: true,
+  })
+  const dialog = page.getByRole("dialog", { name: "Create manual obligation" })
+  const category = dialog.getByLabel("Category", { exact: true })
+  const period = dialog.getByLabel("Billing period")
+  const amount = dialog.getByLabel("Current amount")
+  const issueDate = dialog.getByLabel("Issue date")
+  const dueDate = dialog.getByLabel("Due date")
+  const notesToggle = dialog.getByText("Notes (optional)", { exact: true })
+  const notes = dialog.getByLabel("Notes", { exact: true })
+
+  await trigger.click()
+  await category.selectOption("ELEC")
+  await amount.fill("120")
+  await issueDate.fill("2026-10-25")
+  await dueDate.fill("2026-11-03")
+  await notesToggle.click()
+  await notes.fill("October invoice")
+  await dialog.getByRole("radio", { name: "Ready", exact: true }).check()
+  await dialog.getByRole("button", { name: "Create as ready" }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await trigger.click()
+  await expect(category).toHaveValue("")
+  await expect(period).toHaveValue("2026-10")
+  await expect(amount).toHaveValue("")
+  await expect(issueDate).toHaveValue("")
+  await expect(dueDate).toHaveValue("")
+  await expect(notes).toBeHidden()
+  await notesToggle.click()
+  await expect(notes).toHaveValue("")
+  await expect(
+    dialog.getByRole("radio", { name: "Complete later" }),
+  ).toBeChecked()
+  const save = dialog.getByRole("button", { name: "Save for completion" })
+  await expect(save).toBeDisabled()
+  await category.selectOption("ELEC")
+  await period.fill("2026-11")
+  await save.click()
+  await expect(dialog).toHaveCount(0)
+
+  expect(submissions).toEqual([
+    {
+      category_code: "ELEC",
+      period: { year: 2026, month: 10 },
+      data_ready: true,
+      current_amount: "120",
+      issue_date: "2026-10-25",
+      due_date: "2026-11-03",
+      notes: "October invoice",
+    },
+    {
+      category_code: "ELEC",
+      period: { year: 2026, month: 11 },
+      data_ready: false,
+    },
+  ])
+})
