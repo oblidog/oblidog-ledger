@@ -1,3 +1,18 @@
+## v0.26.4 (2026-12-21)
+
+### Fix
+
+- **deploy**: support standalone PostgreSQL 19 upgrades (#749)
+- **forms**: explain invalid values and obligation conflicts (#742)
+- **obligations**: reset the creation form after saving (#740)
+- **deps**: bump pydantic-settings (#718)
+
+### Refactor
+
+- **obligations**: reorganize the manual creation form (#739)
+- **categories**: share the create and edit dialog layout (#733)
+- **ui**: share responsive form dialog layout (#730)
+
 ## v0.26.3 (2026-12-15)
 
 ### Fix
