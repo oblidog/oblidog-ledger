@@ -9,6 +9,7 @@ on:
       - ".github/workflows/database-recovery.yml"
       - "scripts/db-backup.sh"
       - "scripts/db-restore-drill.sh"
+      - "scripts/db-upgrade-18-to-19.sh"
       - "scripts/install.sh"
       - "backend/app/alembic/**"
       - "backend/app/demo_seed.py"
@@ -49,6 +50,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Create CI environment file
         run: cp .github/ci.env .env
       - name: Set up Python
@@ -80,3 +82,49 @@ jobs:
       - name: Stop PostgreSQL
         if: always()
         run: docker compose down -v --remove-orphans
+      - name: Migrate a seeded standalone release from PostgreSQL 18 to 19
+        shell: bash
+        run: |
+          release=v0.26.3
+          script_dir="$PWD/scripts"
+          candidate="$PWD/compose.standalone.yml"
+          upgrade_dir="$(mktemp -d)"
+          cp .env "$upgrade_dir/.env"
+          printf '\nTAG=%s\n' "$release" >> "$upgrade_dir/.env"
+          git show "$release:compose.standalone.yml" > "$upgrade_dir/compose.yml"
+          cp "$candidate" "$upgrade_dir/compose.pg19.yml"
+          cd "$upgrade_dir"
+          export COMPOSE_PROJECT_NAME=oblidog-pg19-upgrade-ci
+          old_volume="${COMPOSE_PROJECT_NAME}_postgres-data"
+          cleanup() {
+            docker compose down -v || true
+            if [[ -n "${OBLIDOG_POSTGRES_VOLUME:-}" ]]; then
+              docker volume rm "$OBLIDOG_POSTGRES_VOLUME" || true
+            fi
+            docker volume rm "$old_volume" || true
+          }
+          trap cleanup EXIT
+
+          docker compose up -d --wait db
+          docker compose run --rm --no-deps prestart
+          docker compose run --rm --no-deps --env DEMO_USER_PASSWORD=ci-demo-password \
+            backend python -m app.demo_seed --date 2026-09-01
+          query='SELECT count(*) FROM obligation; SELECT count(*) FROM obligation_component;'
+          before="$(docker compose exec -T db psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$query")"
+          mapfile -t counts <<< "$before"
+          [[ "${counts[0]}" -gt 0 && "${counts[1]}" -gt 0 ]]
+
+          "$script_dir/db-upgrade-18-to-19.sh" --prepare
+          volume_file=(backups/pg18-to-pg19.*/target-volume)
+          export OBLIDOG_POSTGRES_VOLUME="$(<"${volume_file[0]}")"
+          docker volume inspect "$old_volume" "$OBLIDOG_POSTGRES_VOLUME" >/dev/null
+          mv compose.pg19.yml compose.yml
+          docker compose up -d --wait db
+          version="$(docker compose exec -T db psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c 'SHOW server_version_num')"
+          [[ "$version" =~ ^19[0-9]{4}$ ]]
+          after="$(docker compose exec -T db psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$query")"
+          [[ "$before" == "$after" ]]
+          docker volume inspect "$old_volume" >/dev/null
+
+          printf 'services:\n  prestart:\n    image: %s:latest\n' "$DOCKER_IMAGE_BACKEND" > compose.candidate.yml
+          docker compose -f compose.yml -f compose.candidate.yml run --rm --no-deps prestart

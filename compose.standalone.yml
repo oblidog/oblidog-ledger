@@ -93,6 +93,7 @@ services:
 
 volumes:
   postgres-data:
+    name: ${OBLIDOG_POSTGRES_VOLUME:-${COMPOSE_PROJECT_NAME}_postgres-data}
 
 networks:
   app:
