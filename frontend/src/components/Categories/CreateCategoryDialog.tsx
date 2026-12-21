@@ -14,15 +14,7 @@ import {
   LedgersService,
 } from "@/client"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { Dialog, DialogTrigger } from "@/components/ui/dialog"
 import {
   Form,
   FormControl,
@@ -32,6 +24,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form"
+import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import {
@@ -56,6 +49,7 @@ import {
   obligationModeDescription,
   PaymentScheduleFields,
 } from "./CategoryFormFields"
+import { CategoryFormLayout } from "./CategoryFormLayout"
 import { type CategoryFormData, categorySchema } from "./categoryForms"
 import { categoryQueryKeys } from "./categoryQueryKeys"
 
@@ -140,36 +134,121 @@ export function CreateCategoryDialog({
           {i18n.t("app:categories.new_category")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{i18n.t("app:categories.create_category")}</DialogTitle>
-          <DialogDescription>
-            {i18n.t("app:categories.add_a_category_to_an_active_group")}
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit((data) =>
-              mutation.mutate({
-                ...data,
-                description: data.description || null,
-                first_due_date: data.first_due_date || null,
-              }),
+      <Form {...form}>
+        <FormDialog
+          width="wide"
+          title={i18n.t("app:categories.create_category")}
+          description={i18n.t(
+            "app:categories.add_a_category_to_an_active_group",
+          )}
+          onSubmit={form.handleSubmit((data) =>
+            mutation.mutate({
+              ...data,
+              description: data.description || null,
+              first_due_date: data.first_due_date || null,
+            }),
+          )}
+          action={
+            <LoadingButton type="submit" loading={mutation.isPending}>
+              {i18n.t("app:categories.create_category")}
+            </LoadingButton>
+          }
+        >
+          <CategoryFormLayout
+            behaviorDescription={i18n.t(
+              "app:categories.choose_how_obligations_are_created_and_managed",
             )}
-            className="space-y-4"
+            mode={
+              <FormField
+                control={form.control}
+                name="data_source_policy"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel required>
+                      {i18n.t("app:categories.category_mode")}
+                    </FormLabel>
+                    <Select
+                      onValueChange={(value) => {
+                        field.onChange(value)
+                        if (
+                          value !== "manual" &&
+                          (!form.getValues("recurrence_interval") ||
+                            !form.getValues("recurrence_unit"))
+                        ) {
+                          form.setValue("recurrence_interval", 1)
+                          form.setValue("recurrence_unit", "month")
+                        }
+                      }}
+                      value={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger aria-required="true" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="manual">
+                          {i18n.t("app:categories.manual")}
+                        </SelectItem>
+                        <SelectItem value="automatic">
+                          {i18n.t("app:categories.automatic")}
+                        </SelectItem>
+                        <SelectItem value="hybrid">
+                          {i18n.t("app:categories.hybrid")}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      {obligationModeDescription(field.value)}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            }
+            currency={<CurrencyField control={form.control} />}
+            automaticCollection={
+              <AutomaticCollectionField control={form.control} />
+            }
+            schedule={
+              form.watch("data_source_policy") !== "manual" && (
+                <PaymentScheduleFields
+                  ledgerId={ledgerId}
+                  control={form.control}
+                  onPresetChange={(preset) => {
+                    if (preset === "monthly") {
+                      form.setValue("recurrence_interval", 1)
+                      form.setValue("recurrence_unit", "month")
+                    } else if (preset === "every-two-months") {
+                      form.setValue("recurrence_interval", 2)
+                      form.setValue("recurrence_unit", "month")
+                    } else if (preset === "yearly") {
+                      form.setValue("recurrence_interval", 1)
+                      form.setValue("recurrence_unit", "year")
+                    } else {
+                      form.setValue("recurrence_interval", 3)
+                      form.setValue("recurrence_unit", "month")
+                    }
+                  }}
+                />
+              )
+            }
           >
-            <h3 className="text-sm font-semibold">
-              {i18n.t("app:categories.basic_information")}
-            </h3>
             <FormField
               control={form.control}
               name="category_group_id"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{i18n.t("app:categories.group")}</FormLabel>
+                  <FormLabel required>
+                    {i18n.t("app:categories.group")}
+                  </FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger
+                        ref={field.ref}
+                        aria-required="true"
+                        className="w-full"
+                      >
                         <SelectValue
                           placeholder={i18n.t("app:categories.choose_a_group")}
                         />
@@ -192,9 +271,12 @@ export function CreateCategoryDialog({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{i18n.t("app:categories.name")}</FormLabel>
+                  <FormLabel required>
+                    {i18n.t("app:categories.name")}
+                  </FormLabel>
                   <FormControl>
                     <Input
+                      aria-required="true"
                       placeholder={i18n.t("app:categories.electricity")}
                       {...field}
                     />
@@ -226,9 +308,12 @@ export function CreateCategoryDialog({
               name="code"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{i18n.t("app:categories.code")}</FormLabel>
+                  <FormLabel required>
+                    {i18n.t("app:categories.code")}
+                  </FormLabel>
                   <FormControl>
                     <Input
+                      aria-required="true"
                       placeholder="ELEC"
                       maxLength={4}
                       {...field}
@@ -246,97 +331,9 @@ export function CreateCategoryDialog({
               disabled={mutation.isPending}
               onChange={setCounterparty}
             />
-            <section className="space-y-4 border-t pt-4">
-              <div>
-                <h3 className="text-sm font-semibold">
-                  {i18n.t("app:categories.behavior")}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {i18n.t(
-                    "app:categories.choose_how_obligations_are_created_and_managed",
-                  )}
-                </p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="data_source_policy"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {i18n.t("app:categories.category_mode")}
-                      </FormLabel>
-                      <Select
-                        onValueChange={(value) => {
-                          field.onChange(value)
-                          if (
-                            value !== "manual" &&
-                            (!form.getValues("recurrence_interval") ||
-                              !form.getValues("recurrence_unit"))
-                          ) {
-                            form.setValue("recurrence_interval", 1)
-                            form.setValue("recurrence_unit", "month")
-                          }
-                        }}
-                        value={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="manual">
-                            {i18n.t("app:categories.manual")}
-                          </SelectItem>
-                          <SelectItem value="automatic">
-                            {i18n.t("app:categories.automatic")}
-                          </SelectItem>
-                          <SelectItem value="hybrid">
-                            {i18n.t("app:categories.hybrid")}
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormDescription>
-                        {obligationModeDescription(field.value)}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <CurrencyField control={form.control} />
-                <AutomaticCollectionField control={form.control} />
-              </div>
-            </section>
-            {form.watch("data_source_policy") !== "manual" && (
-              <PaymentScheduleFields
-                ledgerId={ledgerId}
-                control={form.control}
-                onPresetChange={(preset) => {
-                  if (preset === "monthly") {
-                    form.setValue("recurrence_interval", 1)
-                    form.setValue("recurrence_unit", "month")
-                  } else if (preset === "every-two-months") {
-                    form.setValue("recurrence_interval", 2)
-                    form.setValue("recurrence_unit", "month")
-                  } else if (preset === "yearly") {
-                    form.setValue("recurrence_interval", 1)
-                    form.setValue("recurrence_unit", "year")
-                  } else {
-                    form.setValue("recurrence_interval", 3)
-                    form.setValue("recurrence_unit", "month")
-                  }
-                }}
-              />
-            )}
-            <DialogFooter>
-              <LoadingButton type="submit" loading={mutation.isPending}>
-                {i18n.t("app:categories.create_category")}
-              </LoadingButton>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
+          </CategoryFormLayout>
+        </FormDialog>
+      </Form>
     </Dialog>
   )
 }

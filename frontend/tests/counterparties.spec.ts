@@ -169,7 +169,7 @@ test("manages category and obligation counterparties in contextual dialogs", asy
     .getByLabel("Category", { exact: true })
     .selectOption("CPUI")
   await createObligationDialog
-    .getByRole("button", { name: "Create obligation" })
+    .getByRole("button", { name: "Save for completion" })
     .click()
   await expect(createObligationDialog).toBeHidden()
 

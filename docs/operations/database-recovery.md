@@ -20,8 +20,10 @@ off the Docker host.
 
 The supplied helpers require Docker. The source PostgreSQL server must accept a
 connection from the Docker host, and its user needs permission to read all
-application objects. Use a PostgreSQL client image with the same major version
-as the server (PostgreSQL 18 by default).
+application objects. For external databases the backup helper defaults to the PostgreSQL 19 client,
+which can also dump a PostgreSQL 18 server. Set `POSTGRES_IMAGE` explicitly when
+that archive must be restored to an older major version. Standalone backups
+use the client inside the running database container and record its image.
 
 ## Create a backup
 
@@ -73,6 +75,9 @@ Use the image being evaluated for the next deployment:
   --backend-image ghcr.io/oblidog/oblidog-ledger-backend:v0.16.0
 ```
 
+The drill defaults to PostgreSQL 19. Set `POSTGRES_IMAGE=postgres:18` to test a
+PostgreSQL 18 backup against the original server major version.
+
 The backup must contain representative rows in `user`, `ledger`, `obligation`,
 `obligation_component`, and `category_data`; otherwise the drill fails. The
 `ledger_membership` table and a non-empty `alembic_version` are also required.
@@ -84,6 +89,56 @@ regular recovery schedule chosen by the operator. It proves logical restore and
 upgrade compatibility, not provider snapshot recovery, DNS/network recovery,
 secret availability, available disk capacity, or an application-level login.
 Those remain separate operational tests.
+
+## Upgrade standalone PostgreSQL 18 to 19
+
+Allow downtime from the final dump through cutover. This procedure is for the
+bundled standalone database and the standard single application database and
+role. Migrate custom roles, grants, other databases and extensions separately.
+External database operators use their provider's upgrade process.
+
+1. In the existing deployment directory, keep the same Compose project name.
+   Pause incoming traffic, external integrations and automated deploys. Keep
+   the PostgreSQL 18 `db` running, and make private copies of `.env`, the
+   existing Compose configuration and any overrides. Pull the application
+   images for the new release before taking the stack down if possible.
+2. Download `compose.standalone.yml`, `scripts/db-backup.sh` and
+   `scripts/db-upgrade-18-to-19.sh` from the new **published release tag**.
+   Save the new Compose file alongside `compose.yml` as `compose.pg19.yml`.
+   Put both scripts in `scripts/` and make them executable. Run:
+
+   ```bash
+   ./scripts/db-upgrade-18-to-19.sh --prepare
+   ```
+
+   The script checks the source major version, stops the app and scheduler,
+   creates a final dump, and restores it into an isolated PostgreSQL 19
+   container on a new named volume. It checks the Alembic revision and row
+   counts before printing the volume name. It leaves the original volume and
+   deployment files in place. Copy the protected dump and metadata off-host.
+3. Set `OBLIDOG_POSTGRES_VOLUME` in `.env` to the exact name printed by the
+   script and verify it exists with `docker volume inspect`. Set `TAG` to the
+   new release. Replace `compose.yml` with `compose.pg19.yml`, reapplying local
+   overrides as needed. Check the `postgres-data` volume name in the rendered Compose configuration and run:
+
+   ```bash
+   docker compose pull
+   docker compose up -d --wait db backend frontend
+   docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SHOW server_version"'
+   ```
+
+   Confirm PostgreSQL 19, check `prestart` and backend readiness, then log in
+   and verify representative ledger data while incoming traffic is paused.
+   Start the scheduler with `docker compose up -d scheduler`, resume writers
+   and take a new backup. Keep the original PostgreSQL 18 volume until the
+   upgrade and backup have been verified.
+4. If preparation fails, the original Compose file and `.env` can start the
+   original stack with `docker compose up -d`. A retry uses a new dump and
+   volume. To roll back a cutover before resuming writes, stop the candidate
+   stack with `docker compose down` (without `-v`), restore the saved files
+   and start the original stack. Once writes resume, a rollback to the old
+   volume would omit them. Preserve the PostgreSQL 19 data and use the
+   recovery decision procedure below.
 
 ## Failed deployment decision procedure
 

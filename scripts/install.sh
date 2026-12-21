@@ -33,7 +33,19 @@ case "$variant" in
     ;;
 esac
 
-curl -fsSL "$BASE_URL/$compose_source" -o compose.yml
+compose_download="$(mktemp ./compose.download.XXXXXXXX)"
+trap 'rm -f "$compose_download"' EXIT
+curl -fsSL "$BASE_URL/$compose_source" -o "$compose_download"
+if [[ "$variant" == standalone && -f compose.yml ]] && ! cmp -s compose.yml "$compose_download"; then
+  current_db_image="$(docker compose -f compose.yml config --images db)"
+  next_db_image="$(docker compose -f "$compose_download" config --images db)"
+  if [[ "$current_db_image" =~ (^|/)postgres:18([.-]|$) && "$next_db_image" =~ (^|/)postgres:19([.-]|$) ]]; then
+    echo 'Standalone PostgreSQL 18 needs a data migration before installing the PostgreSQL 19 Compose file.' >&2
+    echo 'Follow https://github.com/oblidog/oblidog-ledger/blob/main/docs/operations/database-recovery.md#upgrade-standalone-postgresql-18-to-19' >&2
+    exit 1
+  fi
+fi
+mv "$compose_download" compose.yml
 curl -fsSL "$BASE_URL/scripts/validate-deployment.sh" -o validate-deployment.sh
 chmod +x validate-deployment.sh
 mkdir -p scripts docs/operations
@@ -42,6 +54,10 @@ curl -fsSL "$BASE_URL/scripts/db-restore-drill.sh" -o scripts/db-restore-drill.s
 curl -fsSL "$BASE_URL/docs/operations/database-recovery.md" \
   -o docs/operations/database-recovery.md
 chmod +x scripts/db-backup.sh scripts/db-restore-drill.sh
+if [[ "$variant" == standalone ]]; then
+  curl -fsSL "$BASE_URL/scripts/db-upgrade-18-to-19.sh" -o scripts/db-upgrade-18-to-19.sh
+  chmod +x scripts/db-upgrade-18-to-19.sh
+fi
 printf '%s\n' "$variant" > "$variant_file"
 
 if [ ! -f .env ]; then

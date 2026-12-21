@@ -291,3 +291,12 @@ uv run coverage xml -o coverage.xml
 # Frontend (from frontend/)
 bun run test:unit --coverage --coverage-reporter=lcov
 ```
+
+### Existing PostgreSQL 18 development volumes
+
+The development Compose stack defaults to PostgreSQL 19. To keep using an
+existing PostgreSQL 18 development volume, set
+`OBLIDOG_DEV_POSTGRES_IMAGE=postgres:18` in `.env` until its data has been
+exported with the PostgreSQL 18 client and restored into a separate PostgreSQL
+19 development volume. Use a new Compose project for the PostgreSQL 19 stack
+when both volumes need to be kept.

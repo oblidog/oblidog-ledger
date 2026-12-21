@@ -125,6 +125,10 @@ cd oblidog-ledger
 curl -fsSL https://raw.githubusercontent.com/oblidog/oblidog-ledger/main/scripts/install.sh | bash
 ```
 
+Upgrading a standalone PostgreSQL 18 installation? Follow the
+[PostgreSQL 19 migration procedure](docs/operations/database-recovery.md#upgrade-standalone-postgresql-18-to-19)
+before replacing its Compose file.
+
 Edit `.env`: set a **non-empty, persistent `SECRET_KEY`** (for example,
 `openssl rand -hex 32`), replace the other placeholder secrets, choose a
 published immutable `TAG`, and review the public URLs and bind addresses.

@@ -15,7 +15,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -28,6 +27,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form"
+import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
@@ -70,25 +70,25 @@ export function CreateGroupDialog({ ledgerId }: { ledgerId: string }) {
           {i18n.t("app:categories.new_group")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            {i18n.t("app:categories.create_category_group")}
-          </DialogTitle>
-          <DialogDescription>
-            {i18n.t("app:categories.groups_keep_related_categories_together")}
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit((data) =>
-              mutation.mutate({
-                ...data,
-                description: data.description || null,
-              }),
-            )}
-            className="space-y-4"
-          >
+      <Form {...form}>
+        <FormDialog
+          title={i18n.t("app:categories.create_category_group")}
+          description={i18n.t(
+            "app:categories.groups_keep_related_categories_together",
+          )}
+          onSubmit={form.handleSubmit((data) =>
+            mutation.mutate({
+              ...data,
+              description: data.description || null,
+            }),
+          )}
+          action={
+            <LoadingButton type="submit" loading={mutation.isPending}>
+              {i18n.t("app:categories.create_group")}
+            </LoadingButton>
+          }
+        >
+          <div className="space-y-4">
             <FormField
               control={form.control}
               name="name"
@@ -123,14 +123,9 @@ export function CreateGroupDialog({ ledgerId }: { ledgerId: string }) {
                 </FormItem>
               )}
             />
-            <DialogFooter>
-              <LoadingButton type="submit" loading={mutation.isPending}>
-                {i18n.t("app:categories.create_group")}
-              </LoadingButton>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
+          </div>
+        </FormDialog>
+      </Form>
     </Dialog>
   )
 }
@@ -185,27 +180,25 @@ function EditGroupDialog({
           </span>
         </Button>
       </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {i18n.t("app:categories.edit_category_group")}
-          </DialogTitle>
-          <DialogDescription>
-            {i18n.t(
-              "app:categories.update_the_name_or_description_of_this_group",
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit((data) =>
-              mutation.mutate({
-                ...data,
-                description: data.description || null,
-              }),
-            )}
-            className="space-y-4"
-          >
+      <Form {...form}>
+        <FormDialog
+          title={i18n.t("app:categories.edit_category_group")}
+          description={i18n.t(
+            "app:categories.update_the_name_or_description_of_this_group",
+          )}
+          onSubmit={form.handleSubmit((data) =>
+            mutation.mutate({
+              ...data,
+              description: data.description || null,
+            }),
+          )}
+          action={
+            <LoadingButton type="submit" loading={mutation.isPending}>
+              {i18n.t("app:categories.save_group_changes")}
+            </LoadingButton>
+          }
+        >
+          <div className="space-y-4">
             <FormField
               control={form.control}
               name="name"
@@ -237,14 +230,9 @@ function EditGroupDialog({
                 </FormItem>
               )}
             />
-            <DialogFooter>
-              <LoadingButton type="submit" loading={mutation.isPending}>
-                {i18n.t("app:categories.save_group_changes")}
-              </LoadingButton>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
+          </div>
+        </FormDialog>
+      </Form>
     </Dialog>
   )
 }

@@ -472,10 +472,33 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
   await dialog.getByLabel("Category", { exact: true }).selectOption("WATR")
   await expect(dialog.locator('option[value="AUTO"]')).toHaveCount(0)
   await expect(dialog.getByLabel("Billing period")).toHaveValue("2026-10")
-  await dialog.getByLabel("Is the data ready?").check()
-  const submit = dialog.getByRole("button", { name: "Create obligation" })
+  const amount = dialog.getByLabel("Current amount")
+  const saveIncomplete = dialog.getByRole("button", {
+    name: "Save for completion",
+  })
+  await expect(saveIncomplete).toBeEnabled()
+  await amount.pressSequentially("1e")
+  await expect(amount).toHaveAccessibleDescription("Enter a valid number.")
+  await expect(saveIncomplete).toBeDisabled()
+  await amount.press("Backspace")
+  await expect(saveIncomplete).toBeEnabled()
+  await amount.fill("")
+  await expect(saveIncomplete).toBeEnabled()
+  await dialog.getByRole("radio", { name: "Ready", exact: true }).check()
+  const submit = dialog.getByRole("button", { name: "Create as ready" })
   await expect(submit).toBeDisabled()
+  await expect(dialog.getByLabel("Current amount")).toHaveAccessibleDescription(
+    "Enter an amount.",
+  )
+  await expect(dialog.getByLabel("Due date")).toHaveAccessibleDescription(
+    /Enter a due date/,
+  )
   await dialog.getByLabel("Current amount").fill("0")
+  await expect(dialog.getByLabel("Current amount")).toHaveAttribute(
+    "aria-invalid",
+    "false",
+  )
+  await expect(submit).toBeDisabled()
   await dialog.getByLabel("Issue date").fill("2026-10-05")
   await expect(dialog.getByLabel("Due date")).toHaveAttribute(
     "min",
@@ -485,8 +508,22 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
     "max",
     "2026-11-10",
   )
+  await dialog.getByLabel("Due date").fill("2026-11-11")
+  await expect(submit).toBeDisabled()
+  await dialog.getByLabel("Due date").fill("2026-10-04")
+  await expect(submit).toBeDisabled()
   await dialog.getByLabel("Due date").fill("2026-10-20")
-  await dialog.getByLabel("Notes").fill("Invoice notes")
+  await expect(submit).toBeEnabled()
+  const notesToggle = dialog.getByText("Notes (optional)", { exact: true })
+  const notes = dialog.getByLabel("Notes", { exact: true })
+  await expect(notes).toBeHidden()
+  await notesToggle.press("Enter")
+  await notes.fill("Invoice notes")
+  await notesToggle.click()
+  await expect(notes).toBeHidden()
+  await notesToggle.click()
+  await expect(notes).toHaveValue("Invoice notes")
+  await notesToggle.click()
   const before = listReads
   await submit.click()
   await expect(dialog).not.toBeVisible()
@@ -500,4 +537,114 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
     notes: "Invoice notes",
   })
   await expect.poll(() => listReads).toBeGreaterThan(before)
+})
+
+test("a December Rent conflict preserves input and opens the existing obligation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { obligation } = await mockWorkspace(page)
+  const existing = {
+    ...obligation,
+    key: "RENT-2026-12",
+    name: "Rent",
+    category_code: "RENT",
+    period: { year: 2026, month: 12 },
+  }
+  await page.route(/\/categories\/?(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: "rent",
+            code: "RENT",
+            name: "Rent",
+            currency: "EUR",
+            data_source_policy: "manual",
+          },
+        ],
+        count: 1,
+      },
+    }),
+  )
+  await page.route(/\/obligations\/?(?:\?|$)/, (route) =>
+    route.request().method() !== "POST"
+      ? route.fallback()
+      : route.fulfill({
+          status: 409,
+          json: {
+            code: "obligation_conflict",
+            detail: "Obligation already exists",
+          },
+        }),
+  )
+  await page.route(/\/obligations\/RENT-2026-12\/?(?:\?|$)/, (route) =>
+    route.fulfill({ json: existing }),
+  )
+  await openWorkspace(page)
+  await page.getByRole("button", { name: "New obligation" }).click()
+  const dialog = page.getByRole("dialog", { name: "Create manual obligation" })
+  const period = dialog.getByLabel("Billing period")
+  const amount = dialog.getByLabel("Current amount")
+
+  await dialog.getByLabel("Category", { exact: true }).selectOption("RENT")
+  await period.fill("2026-12")
+  await amount.fill("120")
+  await dialog.getByRole("button", { name: "Save for completion" }).click()
+  const conflict = dialog.getByRole("alert")
+  await expect(conflict).toHaveText(
+    "An obligation already exists for this category and billing period.",
+  )
+  await expect(conflict).toBeInViewport({ ratio: 1 })
+  await expect(amount).toHaveValue("120")
+  const openExisting = dialog.getByRole("button", {
+    name: "Open existing obligation",
+  })
+  await expect(openExisting).toBeInViewport({ ratio: 1 })
+
+  await period.fill("2027-01")
+  await expect(conflict).toHaveCount(0)
+  await period.fill("2026-12")
+  await openExisting.click()
+  await expect(dialog).toBeHidden()
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByRole("heading", { name: "Rent", exact: true }),
+  ).toBeVisible()
+})
+
+test("an invalid number cannot erase the stored amount in edit", async ({
+  page,
+}) => {
+  const { obligation, mutations } = await mockWorkspace(page, {
+    lifecycle: "collecting_data",
+  })
+  await openWorkspace(page)
+  const item = page
+    .getByTestId(/obligation-(row|card)$/)
+    .filter({ hasText: key })
+  await item.getByText(name, { exact: true }).click()
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Edit", exact: true })
+    .click()
+  const edit = page.getByRole("dialog", { name: "Edit obligation" })
+  const amount = edit.getByLabel("Current amount", { exact: true })
+  const save = edit.getByRole("button", { name: "Save changes" })
+  await expect(amount).toHaveValue("125.00")
+  await amount.fill("")
+  await amount.pressSequentially("1e")
+  await expect(amount).toHaveAccessibleDescription("Enter a valid number.")
+  await expect(save).toBeDisabled()
+  expect(mutations).toHaveLength(0)
+  expect(obligation.current_amount).toBe("125.00")
+
+  await amount.press("Backspace")
+  await expect(amount).toHaveAttribute("aria-invalid", "false")
+  await amount.fill("")
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(edit).toHaveCount(0)
+  expect(obligation.current_amount).toBeNull()
 })
