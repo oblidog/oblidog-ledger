@@ -49,7 +49,9 @@ jobs:
       - name: Validate deployment variants
         shell: bash
         run: |
-          bash -n scripts/db-backup.sh scripts/db-restore-drill.sh scripts/deploy-latest.sh
+          for script in scripts/db-{backup,restore-drill,upgrade-18-to-19}.sh scripts/{install,deploy-latest}.sh; do
+            bash -n "$script"
+          done
 
           cp .env.standalone.example .env
           sed -i \
@@ -75,6 +77,7 @@ jobs:
             OBLIDOG_INSTALL_BASE_URL="file://$install_root" bash "$install_root/scripts/install.sh" standalone
             test -x scripts/db-backup.sh
             test -x scripts/db-restore-drill.sh
+            test -x scripts/db-upgrade-18-to-19.sh
             test -f docs/operations/database-recovery.md
             sed -i \
               -e 's/replace-with-a-random-secret/ci-secret/' \
@@ -82,6 +85,13 @@ jobs:
               -e 's/replace-with-the-database-password/ci-db-password/' \
               .env
             ./validate-deployment.sh standalone
+            sed -i 's/image: postgres:19.0/image: postgres:18.0/' compose.yml
+            cp compose.yml compose.pg18.yml
+            if OBLIDOG_INSTALL_BASE_URL="file://$install_root" bash "$install_root/scripts/install.sh" standalone; then
+              echo 'Installer unexpectedly overwrote the PostgreSQL 18 deployment.' >&2
+              exit 1
+            fi
+            cmp compose.yml compose.pg18.yml
 
             fake_bin="$(mktemp -d)"
             cat >"$fake_bin/docker" <<'EOF'

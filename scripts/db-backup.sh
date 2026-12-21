@@ -4,7 +4,7 @@ umask 077
 
 ENV_FILE="${ENV_FILE:-.env}"
 BACKUP_DIR="${BACKUP_DIR:-backups}"
-POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:18}"
+POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:19}"
 COMPOSE_FILE="${COMPOSE_FILE:-compose.yml}"
 DEPLOYMENT_VARIANT="${DEPLOYMENT_VARIANT:-}"
 
@@ -51,6 +51,9 @@ trap cleanup EXIT
 printf '[db-backup] Creating %s\n' "$backup_path"
 if [[ "$DEPLOYMENT_VARIANT" == "standalone" ]]; then
   [[ -f "$COMPOSE_FILE" ]] || fail "Compose file not found: $COMPOSE_FILE"
+  container_id="$(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" ps -q db)"
+  [[ -n "$container_id" ]] || fail "Standalone database container is not running"
+  POSTGRES_IMAGE="$(docker inspect --format '{{.Config.Image}}' "$container_id")"
   docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
     pg_dump \
       --username "$POSTGRES_USER" \

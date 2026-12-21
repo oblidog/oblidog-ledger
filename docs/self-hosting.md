@@ -60,6 +60,11 @@ named `postgres-data` volume survives container recreation and
 including its isolated restore and upgrade drill, before an upgrade. Avoid
 `docker compose down --volumes` unless you intend to delete the database.
 
+Existing standalone installations on PostgreSQL 18 must follow the
+[PostgreSQL 19 upgrade procedure](operations/database-recovery.md#upgrade-standalone-postgresql-18-to-19)
+before installing the PostgreSQL 19 Compose template. New installations can
+start with the PostgreSQL 19 template directly.
+
 ## System Run scheduler
 
 Both production variants include a `scheduler` service. Cron starts a separate,
