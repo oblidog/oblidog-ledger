@@ -11,7 +11,7 @@ from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.business_date import business_today
-from app.domain import BillingPeriod, ObligationLifecycle
+from app.domain import BillingPeriod, ObligationLifecycle, ValueState
 from app.models import Category, Obligation, ObligationComponent
 from app.use_cases.exceptions import CategoryNotFoundError
 
@@ -442,6 +442,7 @@ class ComponentHistoryTotal:
     amount: Decimal | None
     currency: str | None
     obligation_amount: Decimal | None
+    obligation_amount_state: ValueState | None
     unpriced_component_count: int
 
 
@@ -605,12 +606,12 @@ def get_component_history(
         previous_component: ObligationComponent | None = None
         seen = False
         for index, period in enumerate(requested_periods):
-            matched_component = components_by_period[index].get(identity)
-            obligation_exists = (period.year, period.month) in obligations_by_period
+            period_components = components_by_period[index]
+            matched_component = period_components.get(identity)
             if matched_component is None:
                 state: ComponentHistoryState = (
                     "removed"
-                    if seen and obligation_exists and previous_component is not None
+                    if period_components and previous_component is not None
                     else "missing"
                 )
                 values.append(
@@ -670,6 +671,7 @@ def get_component_history(
                 amount=sum(amounts, Decimal("0.00")) if amounts else None,
                 currency=obligation.currency if obligation else None,
                 obligation_amount=obligation.current_amount if obligation else None,
+                obligation_amount_state=obligation.amount_state if obligation else None,
                 unpriced_component_count=sum(
                     component.amount is None for component in component_map.values()
                 ),

@@ -7,7 +7,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.domain import BillingPeriod, Currency, ObligationKey, ObligationLifecycle
+from app.domain import (
+    BillingPeriod,
+    Currency,
+    ObligationKey,
+    ObligationLifecycle,
+    ValueState,
+)
 from app.models import Category, Obligation, ObligationComponent
 from app.use_cases import categories as category_use_cases
 from app.use_cases import ledgers as ledger_use_cases
@@ -907,6 +913,14 @@ def test_component_history_reports_removed_missing_and_totals(
         period=BillingPeriod(2026, 8),
         amount=Decimal("20.00"),
     )
+    september = _create_history_obligation(
+        db,
+        ledger_id=ledger.id,
+        category_code=category.code,
+        period=BillingPeriod(2026, 9),
+        amount=Decimal("18.00"),
+    )
+    september.amount_state = ValueState.ESTIMATED
     db.add_all(
         [
             ObligationComponent(
@@ -933,7 +947,7 @@ def test_component_history_reports_removed_missing_and_totals(
 
     response = client.get(
         f"{settings.API_V1_STR}/ledgers/{ledger.id}/analytics/component-history"
-        f"?category_id={category.id}&end_year=2026&end_month=9&periods=3&match_by=label",
+        f"?category_id={category.id}&end_year=2026&end_month=10&periods=4&match_by=label",
         headers=headers,
     )
 
@@ -944,17 +958,23 @@ def test_component_history_reports_removed_missing_and_totals(
         "added",
         "changed",
         "missing",
+        "missing",
     ]
     assert [value["state"] for value in components["Temporary fee"]["values"]] == [
         "added",
         "removed",
+        "missing",
         "missing",
     ]
     assert [total["amount"] for total in body["totals"]] == [
         "15.00",
         "20.00",
         None,
+        None,
     ]
+    assert body["totals"][2]["obligation_amount"] == "18.00"
+    assert body["totals"][2]["obligation_amount_state"] == "estimated"
+    assert body["totals"][3]["obligation_amount_state"] is None
 
 
 def test_component_history_matches_by_external_id_across_label_changes(

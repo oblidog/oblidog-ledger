@@ -1,3 +1,4 @@
+import type { ValueState } from "@/client"
 import { client } from "@/client/client.gen"
 
 const oauthSecurity = [
@@ -35,6 +36,7 @@ export type ComponentHistoryResponse = {
     amount: string | null
     currency: string | null
     obligation_amount: string | null
+    obligation_amount_state: ValueState | null
     unpriced_component_count: number
   }[]
 }

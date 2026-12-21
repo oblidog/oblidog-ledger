@@ -231,6 +231,7 @@ def read_component_history(
                 amount=total.amount,
                 currency=total.currency,
                 obligation_amount=total.obligation_amount,
+                obligation_amount_state=total.obligation_amount_state,
                 unpriced_component_count=total.unpriced_component_count,
             )
             for total in history.totals

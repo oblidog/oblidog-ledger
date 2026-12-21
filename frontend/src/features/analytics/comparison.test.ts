@@ -4,11 +4,16 @@ import { costChange } from "./comparison"
 function total(
   obligation_amount: string | null,
   currency: string | null = "EUR",
+  obligation_amount_state:
+    | "confirmed"
+    | "estimated"
+    | "overridden" = "confirmed",
 ) {
   return {
     period: { year: 2026, month: 10 },
     amount: "1.00",
     obligation_amount,
+    obligation_amount_state,
     currency,
     unpriced_component_count: 0,
   }
@@ -55,4 +60,14 @@ test("does not invent changes for missing values or currencies", () => {
     [total("1", null), total("2", null)],
   ] as const)
     expect(costChange(before, after)).toBeNull()
+})
+
+test("only compares confirmed or overridden amounts", () => {
+  const planned = total("196.40", "EUR", "estimated")
+  const actual = total("208.75")
+  expect(costChange(actual, planned)).toBeNull()
+  expect(costChange(planned, actual)).toBeNull()
+  expect(costChange(actual, total("196.40", "EUR", "overridden"))?.amount).toBe(
+    "-12.35",
+  )
 })
