@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import {
@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useFormDialogDismissal } from "@/components/ui/use-form-dialog-dismissal"
 import {
   assignCategoryCounterparty,
   type CounterpartySummary,
@@ -101,8 +102,9 @@ export function EditCategoryDialog({
     },
   })
 
+  const wasOpen = useRef(false)
   useEffect(() => {
-    if (open) {
+    if (open && !wasOpen.current) {
       form.reset({
         category_group_id: category.category_group_id,
         name: category.name,
@@ -116,6 +118,7 @@ export function EditCategoryDialog({
       })
       setCounterparty(currentCounterparty)
     }
+    wasOpen.current = open
   }, [category, currentCounterparty, form, open])
 
   const mutation = useMutation({
@@ -145,8 +148,21 @@ export function EditCategoryDialog({
       }),
   })
 
+  const { requestClose, confirmation } = useFormDialogDismissal({
+    dirty:
+      form.formState.isDirty ||
+      (counterparty?.id ?? null) !== (currentCounterparty?.id ?? null),
+    saving: mutation.isPending,
+    close: () => {
+      setOpen(false)
+    },
+  })
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (next ? setOpen(true) : requestClose())}
+    >
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <Form {...form}>
         <FormDialog
@@ -193,8 +209,12 @@ export function EditCategoryDialog({
                           (!form.getValues("recurrence_interval") ||
                             !form.getValues("recurrence_unit"))
                         ) {
-                          form.setValue("recurrence_interval", 1)
-                          form.setValue("recurrence_unit", "month")
+                          form.setValue("recurrence_interval", 1, {
+                            shouldDirty: true,
+                          })
+                          form.setValue("recurrence_unit", "month", {
+                            shouldDirty: true,
+                          })
                         }
                       }}
                       value={field.value}
@@ -235,17 +255,33 @@ export function EditCategoryDialog({
                   control={form.control}
                   onPresetChange={(preset) => {
                     if (preset === "monthly") {
-                      form.setValue("recurrence_interval", 1)
-                      form.setValue("recurrence_unit", "month")
+                      form.setValue("recurrence_interval", 1, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "month", {
+                        shouldDirty: true,
+                      })
                     } else if (preset === "every-two-months") {
-                      form.setValue("recurrence_interval", 2)
-                      form.setValue("recurrence_unit", "month")
+                      form.setValue("recurrence_interval", 2, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "month", {
+                        shouldDirty: true,
+                      })
                     } else if (preset === "yearly") {
-                      form.setValue("recurrence_interval", 1)
-                      form.setValue("recurrence_unit", "year")
+                      form.setValue("recurrence_interval", 1, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "year", {
+                        shouldDirty: true,
+                      })
                     } else {
-                      form.setValue("recurrence_interval", 3)
-                      form.setValue("recurrence_unit", "month")
+                      form.setValue("recurrence_interval", 3, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "month", {
+                        shouldDirty: true,
+                      })
                     }
                   }}
                 />
@@ -341,6 +377,7 @@ export function EditCategoryDialog({
           </CategoryFormLayout>
         </FormDialog>
       </Form>
+      {confirmation}
     </Dialog>
   )
 }

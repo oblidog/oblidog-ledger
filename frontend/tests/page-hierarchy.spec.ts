@@ -480,6 +480,10 @@ for (const viewport of [
     await submit.click()
     await expect(name).toBeFocused()
     await page.keyboard.press("Escape")
+    await page
+      .getByRole("dialog", { name: "Discard unsaved changes?" })
+      .getByRole("button", { name: "Discard changes", exact: true })
+      .click()
     await expect(category).toBeHidden()
     await expect(categoryTrigger).toBeFocused()
   })
@@ -774,4 +778,83 @@ test("starts a fresh manual obligation after a successful save", async ({
       data_ready: false,
     },
   ])
+})
+
+test("protects a manual obligation draft and restores focus after Escape", async ({
+  page,
+}) => {
+  await workspace(page, "en", "light")
+  await page.goto(`/ledgers/${ledgerId}?year=2026&month=10`)
+  const trigger = page.getByRole("button", {
+    name: "New obligation",
+    exact: true,
+  })
+  const form = page.getByRole("dialog", { name: "Create manual obligation" })
+  const confirmation = page.getByRole("dialog", {
+    name: "Discard unsaved changes?",
+  })
+  await trigger.click()
+  await form.getByLabel("Category", { exact: true }).selectOption("ELEC")
+  const amount = form.getByLabel("Current amount")
+  await amount.fill("120")
+  await amount.press("Escape")
+  await expect(confirmation).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(confirmation).toBeHidden()
+  await expect(amount).toBeFocused()
+  await expect(amount).toHaveValue("120")
+
+  await amount.fill("")
+  await form.getByLabel("Category", { exact: true }).selectOption("")
+  await page.keyboard.press("Escape")
+  await expect(form).toBeHidden()
+  await expect(confirmation).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+test.describe("touch dismissal", () => {
+  test.use({ hasTouch: true })
+
+  test("keeps a category draft when a nested picker closes or discard is declined", async ({
+    page,
+  }) => {
+    await workspace(page, "en", "light")
+    await page.goto(`/ledgers/${ledgerId}/categories`)
+    const trigger = page.getByRole("button", {
+      name: "New category",
+      exact: true,
+    })
+    const form = page.getByRole("dialog", {
+      name: "Create category",
+      exact: true,
+    })
+    const confirmation = page.getByRole("dialog", {
+      name: "Discard unsaved changes?",
+    })
+    await trigger.tap()
+    const name = form.getByLabel("Name", { exact: true })
+    await name.fill("Heating")
+    const group = form.getByRole("combobox", { name: "Group", exact: true })
+    await group.tap()
+    await expect(
+      page.getByRole("option", { name: "Household", exact: true }),
+    ).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(form).toBeVisible()
+    await expect(confirmation).toBeHidden()
+
+    await form.getByRole("button", { name: "Cancel", exact: true }).tap()
+    await confirmation
+      .getByRole("button", { name: "Keep editing", exact: true })
+      .tap()
+    await expect(name).toHaveValue("Heating")
+    await form.getByRole("button", { name: "Close", exact: true }).tap()
+    await confirmation
+      .getByRole("button", { name: "Discard changes", exact: true })
+      .tap()
+    await expect(form).toBeHidden()
+
+    await trigger.tap()
+    await expect(name).toHaveValue("")
+  })
 })
