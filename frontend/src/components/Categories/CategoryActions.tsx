@@ -60,6 +60,7 @@ export function CategoryActions({
             ref={menuTrigger}
             variant="ghost"
             size="sm"
+            className="min-h-11 min-w-11 md:min-h-0 md:min-w-0"
             aria-label={i18n.t("app:categories.more_actions_for", {
               value1: category.name,
             })}

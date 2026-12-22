@@ -477,6 +477,7 @@ for (const demoWrites of [true, false]) {
   test(`dashboard demo guide opens a saved payment with writes ${demoWrites ? "enabled" : "disabled"}`, async ({
     page,
   }) => {
+    if (demoWrites) await page.setViewportSize({ width: 390, height: 844 })
     await mockWorkspace(page, {
       automatic: true,
       firstExists: true,
@@ -502,6 +503,20 @@ for (const demoWrites of [true, false]) {
     await expect(
       page.getByRole("button", { name: "New category" }),
     ).toHaveCount(0)
+    if (demoWrites) {
+      const menu = page.getByRole("button", {
+        name: `More actions for ${category.name}`,
+      })
+      await expect(menu).toBeInViewport({ ratio: 1 })
+      await expect
+        .poll(() =>
+          menu.evaluate(
+            (element) =>
+              element.closest('[data-slot="table-container"]')?.scrollLeft,
+          ),
+        )
+        .toBe(0)
+    }
     await viewCategoryObligations(page)
     await expect(page).toHaveURL(/setupPreview=true/)
     await openSavedPayment(page)
@@ -539,6 +554,19 @@ test("demo guide keeps a missing hybrid payment read-only when demo writes are e
   await expect(
     page.getByRole("button", { name: "New obligation" }),
   ).toHaveCount(0)
+
+  await expect(
+    page.getByText(/This category has no saved payment to preview/),
+  ).toBeVisible()
+  await page.getByRole("link", { name: "Open categories", exact: true }).click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === `${ledgerPath}/categories` &&
+      url.searchParams.get("setupPreview") === "true",
+  )
+  await expect(page.getByRole("button", { name: "New category" })).toHaveCount(
+    0,
+  )
 
   await page.goto(
     `${ledgerPath}?year=2026&month=11&category=INET&firstPayment=INET`,

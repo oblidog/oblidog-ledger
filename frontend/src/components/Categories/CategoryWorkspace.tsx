@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { CounterpartyLogo } from "@/features/counterparties/CounterpartyLogo"
+import { useIsMobile } from "@/hooks/useMobile"
 import { domainLabel } from "@/i18n/domainLabels"
 
 import { CategoryActions } from "./CategoryActions"
@@ -46,6 +47,7 @@ export function CategoryWorkspace({
   demoPreview: boolean
 }) {
   const { t } = useTranslation(["common", "app"])
+  const isMobile = useIsMobile()
 
   const initialFilters = () => {
     if (typeof window === "undefined") {
@@ -152,8 +154,20 @@ export function CategoryWorkspace({
       })
   }, [categories, groupFilter, groups, query, sortBy, statusFilter, t])
 
-  const columns = useMemo<ColumnDef<DataTableFeatures, CategoryRow>[]>(
-    () => [
+  const columns = useMemo<ColumnDef<DataTableFeatures, CategoryRow>[]>(() => {
+    const categoryActions = (category: CategoryRow) => (
+      <CategoryActions
+        ledgerId={ledgerId}
+        category={category}
+        groups={groups}
+        canEdit={canEdit}
+        demoPreview={demoPreview}
+        onArchive={archiveCategory}
+        onRestore={restoreCategory}
+      />
+    )
+
+    const categoryColumns: ColumnDef<DataTableFeatures, CategoryRow>[] = [
       {
         accessorKey: "name",
         header: () => (
@@ -162,34 +176,37 @@ export function CategoryWorkspace({
           </Button>
         ),
         cell: ({ row }) => (
-          <div>
-            <p
-              className={
-                !row.original.is_active
-                  ? "font-medium text-muted-foreground line-through"
-                  : "font-medium"
-              }
-            >
-              {row.original.name}
-            </p>
-            <div className="mt-1 flex max-w-56 items-center gap-2 text-sm text-muted-foreground">
-              <CounterpartyLogo
-                counterparty={categoryCounterparty(row.original)}
-                className="size-5"
-              />
-              <span
-                className="truncate"
-                title={categoryCounterparty(row.original)?.name}
+          <div className={isMobile ? "flex items-start gap-2" : undefined}>
+            {isMobile && categoryActions(row.original)}
+            <div>
+              <p
+                className={
+                  !row.original.is_active
+                    ? "font-medium text-muted-foreground line-through"
+                    : "font-medium"
+                }
               >
-                {categoryCounterparty(row.original)?.name ||
-                  t("app:categories.not_assigned")}
-              </span>
-            </div>
-            {row.original.description && (
-              <p className="max-w-56 truncate text-sm text-muted-foreground">
-                {row.original.description}
+                {row.original.name}
               </p>
-            )}
+              <div className="mt-1 flex max-w-56 items-center gap-2 text-sm text-muted-foreground">
+                <CounterpartyLogo
+                  counterparty={categoryCounterparty(row.original)}
+                  className="size-5"
+                />
+                <span
+                  className="truncate"
+                  title={categoryCounterparty(row.original)?.name}
+                >
+                  {categoryCounterparty(row.original)?.name ||
+                    t("app:categories.not_assigned")}
+                </span>
+              </div>
+              {row.original.description && (
+                <p className="max-w-56 truncate text-sm text-muted-foreground">
+                  {row.original.description}
+                </p>
+              )}
+            </div>
           </div>
         ),
       },
@@ -246,32 +263,25 @@ export function CategoryWorkspace({
           </span>
         ),
       },
-      {
+    ]
+    if (!isMobile) {
+      categoryColumns.push({
         id: "actions",
         header: t("app:categories.actions"),
-        cell: ({ row }) => (
-          <CategoryActions
-            ledgerId={ledgerId}
-            category={row.original}
-            groups={groups}
-            canEdit={canEdit}
-            demoPreview={demoPreview}
-            onArchive={archiveCategory}
-            onRestore={restoreCategory}
-          />
-        ),
-      },
-    ],
-    [
-      archiveCategory,
-      canEdit,
-      demoPreview,
-      groups,
-      ledgerId,
-      restoreCategory,
-      t,
-    ],
-  )
+        cell: ({ row }) => categoryActions(row.original),
+      })
+    }
+    return categoryColumns
+  }, [
+    archiveCategory,
+    canEdit,
+    demoPreview,
+    groups,
+    isMobile,
+    ledgerId,
+    restoreCategory,
+    t,
+  ])
 
   const createCategory = (
     <CreateCategoryDialog

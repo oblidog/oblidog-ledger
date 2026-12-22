@@ -214,6 +214,24 @@ export function ObligationWorkspace({
       })) ?? [])
     : []
 
+  const emptyCategoryPreview =
+    demoPreview &&
+    !firstPaymentCode &&
+    !!categoryCode &&
+    periods.length === 0 &&
+    !lifecycle
+  const previewCategoriesLink = (
+    <Button asChild variant="outline" size="sm">
+      <Link
+        to="/ledgers/$ledgerId/categories"
+        params={{ ledgerId }}
+        search={{ setupPreview: true }}
+      >
+        {i18n.t("app:onboarding.open_categories")}
+      </Link>
+    </Button>
+  )
+
   return (
     <section ref={workspace} tabIndex={-1} className="min-w-0">
       <PageHeader
@@ -293,17 +311,9 @@ export function ObligationWorkspace({
                         : "app:obligations.first_payment_unavailable",
               )}
             </p>
-            {!checkingFirstPayment && previewWithoutPayment && (
-              <Button asChild variant="outline" size="sm">
-                <Link
-                  to="/ledgers/$ledgerId/categories"
-                  params={{ ledgerId }}
-                  search={{ setupPreview: true }}
-                >
-                  {i18n.t("app:onboarding.open_categories")}
-                </Link>
-              </Button>
-            )}
+            {!checkingFirstPayment &&
+              previewWithoutPayment &&
+              previewCategoriesLink}
             {!checkingFirstPayment && !previewWithoutPayment && (
               <Button
                 variant="outline"
@@ -392,9 +402,19 @@ export function ObligationWorkspace({
           </div>
         ) : null}
         {!obligations.isError && visibleObligations?.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {i18n.t("app:obligations.no_obligations_match_these_filters")}
-          </p>
+          emptyCategoryPreview ? (
+            <div
+              className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
+              role="status"
+            >
+              <p>{i18n.t("app:onboarding.demo_payment_unavailable")}</p>
+              {previewCategoriesLink}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {i18n.t("app:obligations.no_obligations_match_these_filters")}
+            </p>
+          )
         ) : null}
         {items.length > 0 &&
           (isMobile ? (
