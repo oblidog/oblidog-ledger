@@ -221,7 +221,7 @@ test("narrow categories expose actions and details without horizontal scrolling"
     {
       ...electricityCategory,
       name: longName,
-      code: "WASS",
+      code: "AQUA",
       description: "Jährliche Abrechnung",
       counterparty: {
         id: "supplier",
@@ -234,23 +234,27 @@ test("narrow categories expose actions and details without horizontal scrolling"
       ...electricityCategory,
       id: "phone",
       name: "Telefon",
-      code: "TEL",
+      code: "KOMM",
       category_group_id: "communications",
     },
   ]
-  await page.route(/\/category-groups\/?(?:\?|$)/, (route) =>
-    route.fulfill({
-      json: {
-        data: [
-          { id: "group", name: longGroup, is_active: true },
-          { id: "communications", name: "Kommunikation", is_active: true },
-        ],
-        count: 2,
-      },
-    }),
+  await page.route(
+    /\/api\/v1\/ledgers\/[^/?]+\/category-groups\/?(?:\?|$)/,
+    (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            { id: "group", name: longGroup, is_active: true },
+            { id: "communications", name: "Kommunikation", is_active: true },
+          ],
+          count: 2,
+        },
+      }),
   )
-  await page.route(/\/categories\/?(?:\?|$)/, (route) =>
-    route.fulfill({ json: { data: categories, count: categories.length } }),
+  await page.route(
+    /\/api\/v1\/ledgers\/[^/?]+\/categories\/?(?:\?|$)/,
+    (route) =>
+      route.fulfill({ json: { data: categories, count: categories.length } }),
   )
 
   await page.goto(`/ledgers/${ledgerId}/categories`)
@@ -274,7 +278,7 @@ test("narrow categories expose actions and details without horizontal scrolling"
   await page.keyboard.press("Escape")
 
   await water.getByText("Details", { exact: true }).click()
-  await expect(water.getByText("WASS", { exact: true })).toBeVisible()
+  await expect(water.getByText("AQUA", { exact: true })).toBeVisible()
   await expect(water.getByText("Jährliche Abrechnung")).toBeVisible()
   expect(
     await list.evaluate((element) => element.scrollWidth - element.clientWidth),
@@ -298,9 +302,11 @@ test("narrow categories expose actions and details without horizontal scrolling"
   const search = page.getByRole("textbox", {
     name: "Nach Name oder Code suchen",
   })
-  await search.fill("TEL")
+  await search.fill("KOMM")
   await expect(rows).toHaveCount(0)
-  await search.fill("WASS")
+  await search.fill("AQUA")
+  await expect(water).toBeVisible()
+  await search.fill(longName)
   await expect(water).toBeVisible()
   await page.getByRole("combobox", { name: "Status", exact: true }).click()
   await page.getByRole("option", { name: "Archiviert", exact: true }).click()
