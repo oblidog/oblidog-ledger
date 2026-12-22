@@ -385,11 +385,7 @@ export function ComponentHistoryTable({
                       const hasBreakdown = history.data.components.some(
                         (component) => {
                           const state = component.values[periodIndex]?.state
-                          return (
-                            state === "added" ||
-                            state === "changed" ||
-                            state === "present"
-                          )
+                          return state !== undefined && state !== "missing"
                         },
                       )
                       return (

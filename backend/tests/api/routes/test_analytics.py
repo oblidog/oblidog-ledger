@@ -977,6 +977,56 @@ def test_component_history_reports_removed_missing_and_totals(
     assert body["totals"][3]["obligation_amount_state"] is None
 
 
+def test_component_history_preserves_removal_of_the_last_line(
+    client: TestClient, db: Session
+) -> None:
+    owner = create_random_user(db)
+    headers = authentication_token_from_email(client=client, email=owner.email, db=db)
+    ledger = ledger_use_cases.create_ledger(
+        session=db, owner_user_id=owner.id, name="component-history-empty-breakdown"
+    )
+    category = _create_history_category(db, ledger_id=ledger.id, code="LAST")
+    previous, current = [
+        _create_history_obligation(
+            db,
+            ledger_id=ledger.id,
+            category_code=category.code,
+            period=BillingPeriod(2026, month),
+            amount=Decimal("10.00"),
+        )
+        for month in (7, 8)
+    ]
+    previous_line, current_line = [
+        ObligationComponent(
+            obligation_id=obligation.id,
+            type="fee",
+            label="Base fee",
+            amount=Decimal("10.00"),
+        )
+        for obligation in (previous, current)
+    ]
+    db.add_all([previous_line, current_line])
+    db.commit()
+    obligation_use_cases.remove_obligation_component(
+        session=db,
+        ledger_id=ledger.id,
+        key=ObligationKey(category.code, BillingPeriod(2026, 8)),
+        component_id=current_line.id,
+    )
+
+    response = client.get(
+        f"{settings.API_V1_STR}/ledgers/{ledger.id}/analytics/component-history"
+        f"?category_id={category.id}&end_year=2026&end_month=8&periods=2&match_by=label",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert [value["state"] for value in response.json()["components"][0]["values"]] == [
+        "added",
+        "removed",
+    ]
+
+
 def test_component_history_matches_by_external_id_across_label_changes(
     client: TestClient, db: Session
 ) -> None:

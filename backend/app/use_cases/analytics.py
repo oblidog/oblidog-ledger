@@ -11,8 +11,13 @@ from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.business_date import business_today
-from app.domain import BillingPeriod, ObligationLifecycle, ValueState
-from app.models import Category, Obligation, ObligationComponent
+from app.domain import (
+    BillingPeriod,
+    ObligationActionType,
+    ObligationLifecycle,
+    ValueState,
+)
+from app.models import Category, Obligation, ObligationActionLog, ObligationComponent
 from app.use_cases.exceptions import CategoryNotFoundError
 
 
@@ -580,7 +585,26 @@ def get_component_history(
         (item.period_year, item.period_month): item for item in obligations
     }
 
+    empty_obligation_ids = [item.id for item in obligations if not item.components]
+    # An explicit removal can leave a recorded breakdown with no lines.
+    recorded_empty_ids = (
+        set(
+            session.scalars(
+                select(ObligationActionLog.obligation_id).where(
+                    ObligationActionLog.obligation_id.in_(empty_obligation_ids),
+                    ObligationActionLog.action == ObligationActionType.COMPONENTS_CHANGED,
+                    ObligationActionLog.changes.contains(
+                        {"components": {"removed": [{}]}}
+                    ),
+                )
+            )
+        )
+        if empty_obligation_ids
+        else set()
+    )
+
     components_by_period: list[dict[str, ObligationComponent]] = []
+    recorded_breakdowns: list[bool] = []
     ordered_identities: list[str] = []
     descriptors: dict[str, ObligationComponent] = {}
     for period in requested_periods:
@@ -598,6 +622,10 @@ def get_component_history(
             if identity not in ordered_identities:
                 ordered_identities.append(identity)
         components_by_period.append(period_components)
+        recorded_breakdowns.append(
+            bool(period_components)
+            or (obligation is not None and obligation.id in recorded_empty_ids)
+        )
 
     groups: list[ComponentHistoryGroup] = []
     for identity in ordered_identities:
@@ -611,7 +639,7 @@ def get_component_history(
             if matched_component is None:
                 state: ComponentHistoryState = (
                     "removed"
-                    if period_components and previous_component is not None
+                    if recorded_breakdowns[index] and previous_component is not None
                     else "missing"
                 )
                 values.append(
