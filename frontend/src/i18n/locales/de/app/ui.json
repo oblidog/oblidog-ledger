@@ -1,4 +1,8 @@
 {
+  "date_input_selection": "Ausgewählt: {{selection}}",
+  "date_input_native_hint": "Verwende die im Feld angezeigte Reihenfolge oder wähle im Kalender.",
+  "date_input_text_hint": "Gib Jahr, Monat und Tag ein (JJJJ-MM-TT).",
+  "month_input_text_hint": "Gib Jahr und Monat ein (JJJJ-MM).",
   "discard_form_description": "Deine Änderungen in diesem Formular gehen verloren.",
   "close": "Schließen",
   "pagination": "Seitennavigation",
