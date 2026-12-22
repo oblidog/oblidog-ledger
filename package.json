@@ -13,7 +13,9 @@
     "minimatch": "^11.0.1",
     "follow-redirects": "^1.16.2",
     "cross-spawn": "7.1.1",
-    "ws": "8.23.0"
+    "ws": "8.23.0",
+    "semver@>=6.0.0 <6.3.2": "6.3.2",
+    "semver@>=7.0.0 <7.8.6": "7.8.6"
   },
   "scripts": {
     "dev": "bun run --filter frontend dev",
