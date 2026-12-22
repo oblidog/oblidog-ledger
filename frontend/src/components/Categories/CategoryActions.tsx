@@ -23,12 +23,16 @@ export function CategoryActions({
   ledgerId,
   category,
   groups,
+  canEdit,
+  demoPreview,
   onArchive,
   onRestore,
 }: {
   ledgerId: string
   category: CategoryPublic
   groups: { id: string; name: string; is_active: boolean }[]
+  canEdit: boolean
+  demoPreview: boolean
   onArchive: (categoryId: string) => void
   onRestore: (categoryId: string) => void
 }) {
@@ -47,7 +51,7 @@ export function CategoryActions({
 
   return (
     <div className="flex justify-end gap-1">
-      {category.has_data_schema && (
+      {!demoPreview && category.has_data_schema && (
         <CategoryCustomDataDialog ledgerId={ledgerId} category={category} />
       )}
       <DropdownMenu>
@@ -56,6 +60,7 @@ export function CategoryActions({
             ref={menuTrigger}
             variant="ghost"
             size="sm"
+            className="min-h-11 min-w-11 md:min-h-0 md:min-w-0"
             aria-label={i18n.t("app:categories.more_actions_for", {
               value1: category.name,
             })}
@@ -72,38 +77,60 @@ export function CategoryActions({
             if (dialog) event.preventDefault()
           }}
         >
-          <DropdownMenuItem onSelect={() => setDialog("history")}>
-            {i18n.t("app:categories.view_amount_history")}
-          </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link
-              to="/ledgers/$ledgerId/categories/$categoryId/custom-fields"
-              params={{ ledgerId, categoryId: category.id }}
+              to="/ledgers/$ledgerId"
+              params={{ ledgerId }}
+              search={{
+                category: category.code,
+                period: "all",
+                lifecycle: "",
+                ...(demoPreview ? { setupPreview: true } : {}),
+              }}
             >
-              {i18n.t("app:categories.manage_custom_fields")}
+              {i18n.t("app:analytics.view_obligations")}
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setDialog("edit")}>
-            {i18n.t("app:categories.edit_category")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!hasCounterparty}
-            onSelect={() => setDialog("apply")}
-          >
-            {i18n.t("app:categories.apply_counterparty_to_obligations")}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {category.is_active ? (
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => onArchive(category.id)}
-            >
-              {i18n.t("app:categories.archive_category")}
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem onSelect={() => onRestore(category.id)}>
-              {i18n.t("app:categories.restore_category")}
-            </DropdownMenuItem>
+          {!demoPreview && (
+            <>
+              <DropdownMenuItem onSelect={() => setDialog("history")}>
+                {i18n.t("app:categories.view_amount_history")}
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link
+                  to="/ledgers/$ledgerId/categories/$categoryId/custom-fields"
+                  params={{ ledgerId, categoryId: category.id }}
+                >
+                  {i18n.t("app:categories.manage_custom_fields")}
+                </Link>
+              </DropdownMenuItem>
+            </>
+          )}
+          {canEdit && (
+            <>
+              <DropdownMenuItem onSelect={() => setDialog("edit")}>
+                {i18n.t("app:categories.edit_category")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!hasCounterparty}
+                onSelect={() => setDialog("apply")}
+              >
+                {i18n.t("app:categories.apply_counterparty_to_obligations")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {category.is_active ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => onArchive(category.id)}
+                >
+                  {i18n.t("app:categories.archive_category")}
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onSelect={() => onRestore(category.id)}>
+                  {i18n.t("app:categories.restore_category")}
+                </DropdownMenuItem>
+              )}
+            </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>

@@ -12,7 +12,7 @@
   "integration_optional": "Możesz dalej samodzielnie wpisywać dane płatności lub podłączyć integrację, która uzupełni dane rachunku.",
   "integrations": "Zobacz integracje",
   "demo_title": "Zobacz, jak działają płatności cykliczne",
-  "demo_help": "Otwórz Kategorie w przykładowym ledgerze i wybierz Pierwsza płatność przy kategorii z harmonogramem, aby zobaczyć zapisany przykład.",
+  "demo_help": "Otwórz Kategorie w przykładowym rejestrze, wybierz „Zobacz zobowiązania” w menu kategorii, a potem otwórz jedną z płatności.",
   "load_error": "Nie udało się sprawdzić następnego kroku dla tego ledgera.",
   "demo_payment_unavailable": "Ta kategoria nie ma zapisanej płatności do podglądu. Wybierz inny przykład w Kategoriach.",
   "first_ledger": "Utwórz pierwszy ledger",

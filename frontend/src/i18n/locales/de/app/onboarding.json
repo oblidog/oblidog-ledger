@@ -12,7 +12,7 @@
   "integration_optional": "Du kannst Zahlungsdaten weiterhin selbst eingeben oder eine Integration für die Rechnungsdaten verbinden.",
   "integrations": "Integrationen ansehen",
   "demo_title": "Wiederkehrende Zahlungen kennenlernen",
-  "demo_help": "Öffne Kategorien im Beispiel-Arbeitsbereich und wähle Erste Zahlung bei einer Kategorie mit Zahlungsplan, um eine gespeicherte Zahlung zu sehen.",
+  "demo_help": "Öffne Kategorien im Beispiel-Arbeitsbereich, wähle im Menü einer Kategorie „Zahlungsverpflichtungen anzeigen“ und öffne dann eine Zahlung.",
   "load_error": "Der nächste Schritt für diesen Arbeitsbereich konnte nicht ermittelt werden.",
   "demo_payment_unavailable": "Für diese Kategorie ist keine Zahlung für die Vorschau gespeichert. Wähle unter Kategorien ein anderes Beispiel.",
   "first_ledger": "Ersten Arbeitsbereich erstellen",
