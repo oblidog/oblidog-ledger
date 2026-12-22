@@ -1,3 +1,9 @@
+## v0.26.5 (2026-12-22)
+
+### Fix
+
+- **deps**: patch vulnerable semver transitive dependencies (#752)
+
 ## v0.26.4 (2026-12-21)
 
 ### Fix
