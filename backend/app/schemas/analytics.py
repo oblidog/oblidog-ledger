@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.domain import ValueState
 from app.schemas.obligations import ObligationPeriodPublic
 
 
@@ -119,6 +120,7 @@ class ComponentHistoryTotalPublic(BaseModel):
     amount: Decimal | None
     currency: str | None = None
     obligation_amount: Decimal | None = None
+    obligation_amount_state: ValueState | None = None
     # Optional amounts may belong to informational components, not missing prices.
     unpriced_component_count: int = 0
 

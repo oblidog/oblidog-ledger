@@ -705,6 +705,7 @@ export type ComponentHistoryTotalPublic = {
      * Obligation Amount
      */
     obligation_amount?: string | null;
+    obligation_amount_state?: ValueState | null;
     /**
      * Unpriced Component Count
      */

@@ -382,65 +382,88 @@ export function ComponentHistoryTable({
                   <TableBody>
                     {history.data.periods.map((period, periodIndex) => {
                       const total = history.data.totals[periodIndex]
+                      const hasBreakdown = history.data.components.some(
+                        (component) => {
+                          const state = component.values[periodIndex]?.state
+                          return state !== undefined && state !== "missing"
+                        },
+                      )
                       return (
                         <TableRow key={periodKey(period)}>
                           <TableCell className="sticky left-0 z-10 bg-background align-top font-medium whitespace-nowrap">
                             {periodLabel(period)}
                           </TableCell>
-                          {history.data.components.map((component) => {
-                            const value = component.values[periodIndex]
-                            return (
-                              <TableCell
-                                key={component.identity}
-                                className="align-top"
-                              >
-                                {value?.amount !== null &&
-                                value?.amount !== undefined ? (
-                                  <div className="space-y-1">
-                                    <span className="font-medium tabular-nums whitespace-nowrap">
-                                      {formatAmount(
-                                        value.amount,
-                                        total?.currency ?? null,
-                                      )}
-                                    </span>
-                                    {value.state !== "present" ? (
+                          {hasBreakdown ? (
+                            history.data.components.map((component) => {
+                              const value = component.values[periodIndex]
+                              return (
+                                <TableCell
+                                  key={component.identity}
+                                  className="align-top"
+                                >
+                                  {value?.amount !== null &&
+                                  value?.amount !== undefined ? (
+                                    <div className="space-y-1">
+                                      <span className="font-medium tabular-nums whitespace-nowrap">
+                                        {formatAmount(
+                                          value.amount,
+                                          total?.currency ?? null,
+                                        )}
+                                      </span>
+                                      {value.state !== "present" ? (
+                                        <Badge variant="outline">
+                                          {domainLabel(
+                                            "difference",
+                                            value.state,
+                                          )}
+                                        </Badge>
+                                      ) : null}
+                                    </div>
+                                  ) : value?.state === "removed" ? (
+                                    <div className="space-y-1">
+                                      <span className="text-muted-foreground">
+                                        —
+                                      </span>
                                       <Badge variant="outline">
-                                        {domainLabel("difference", value.state)}
+                                        {i18n.t("app:analytics.removed")}
                                       </Badge>
-                                    ) : null}
-                                  </div>
-                                ) : value?.state === "removed" ? (
-                                  <div className="space-y-1">
+                                    </div>
+                                  ) : value?.state === "added" ||
+                                    value?.state === "changed" ||
+                                    value?.state === "present" ? (
+                                    <div className="space-y-1">
+                                      <span className="font-medium">
+                                        {i18n.t(
+                                          "app:analytics.component_without_amount",
+                                        )}
+                                      </span>
+                                      {value.state !== "present" ? (
+                                        <Badge variant="outline">
+                                          {domainLabel(
+                                            "difference",
+                                            value.state,
+                                          )}
+                                        </Badge>
+                                      ) : null}
+                                    </div>
+                                  ) : (
                                     <span className="text-muted-foreground">
                                       —
                                     </span>
-                                    <Badge variant="outline">
-                                      {i18n.t("app:analytics.removed")}
-                                    </Badge>
-                                  </div>
-                                ) : value?.state === "added" ||
-                                  value?.state === "changed" ||
-                                  value?.state === "present" ? (
-                                  <div className="space-y-1">
-                                    <span className="font-medium">
-                                      {i18n.t(
-                                        "app:analytics.component_without_amount",
-                                      )}
-                                    </span>
-                                    {value.state !== "present" ? (
-                                      <Badge variant="outline">
-                                        {domainLabel("difference", value.state)}
-                                      </Badge>
-                                    ) : null}
-                                  </div>
-                                ) : (
-                                  <span className="text-muted-foreground">
-                                    —
-                                  </span>
-                                )}
-                              </TableCell>
-                            )
-                          })}
+                                  )}
+                                </TableCell>
+                              )
+                            })
+                          ) : (
+                            <TableCell
+                              colSpan={history.data.components.length}
+                              className="text-muted-foreground"
+                            >
+                              {i18n.t(
+                                "app:analytics.component_breakdown_unavailable",
+                              )}
+                            </TableCell>
+                          )}
                           <TableCell className="text-right font-medium tabular-nums whitespace-nowrap">
                             {total?.amount === null ||
                             total?.amount === undefined
@@ -491,10 +514,19 @@ function CostComparison({
   const previous = totals.slice(-2, -1)[0]
   if (!current) return null
   const change = costChange(previous, current)
-  const amount = (item: typeof current) =>
-    item.obligation_amount === null
-      ? i18n.t("app:analytics.amount_unknown")
-      : formatAmount(item.obligation_amount, item.currency)
+  const hasEstimate = [previous, current].some(
+    (item) => item?.obligation_amount_state === "estimated",
+  )
+  const amount = (item: typeof current) => {
+    if (item.obligation_amount === null)
+      return i18n.t("app:analytics.amount_unknown")
+    const formatted = formatAmount(item.obligation_amount, item.currency)
+    return item.obligation_amount_state === "estimated"
+      ? i18n.t("app:analytics.estimated_obligation_amount", {
+          amount: formatted,
+        })
+      : formatted
+  }
   return (
     <div className="space-y-2 border-b pb-4" data-testid="cost-comparison">
       <p className="text-sm text-muted-foreground">
@@ -527,9 +559,11 @@ function CostComparison({
       {!change && (
         <p className="text-sm text-muted-foreground">
           {i18n.t(
-            previous
-              ? "app:analytics.comparison_unavailable"
-              : "app:analytics.only_one_period",
+            !previous
+              ? "app:analytics.only_one_period"
+              : hasEstimate
+                ? "app:analytics.comparison_with_estimate"
+                : "app:analytics.comparison_unavailable",
           )}
         </p>
       )}
