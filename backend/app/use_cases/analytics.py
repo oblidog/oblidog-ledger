@@ -592,7 +592,8 @@ def get_component_history(
             session.scalars(
                 select(ObligationActionLog.obligation_id).where(
                     ObligationActionLog.obligation_id.in_(empty_obligation_ids),
-                    ObligationActionLog.action == ObligationActionType.COMPONENTS_CHANGED,
+                    ObligationActionLog.action
+                    == ObligationActionType.COMPONENTS_CHANGED,
                     ObligationActionLog.changes.contains(
                         {"components": {"removed": [{}]}}
                     ),
