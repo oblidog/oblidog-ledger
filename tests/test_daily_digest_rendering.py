@@ -166,7 +166,8 @@ def test_subtotals_separate_currencies_and_unconfirmed_values_without_inventing_
     assert (
         summaries["PLN"].unconfirmed_label == "4.50 PLN estimated/unconfirmed subtotal"
     )
-    assert "Partial amounts" in summaries["PLN"].detail
+    assert "Partial amounts" not in summaries["PLN"].detail
+    assert "1 estimated/unconfirmed amount" in summaries["PLN"].detail
     assert "1 unknown amount" in summaries["PLN"].detail
     assert summaries["EUR"].confirmed_label == "90.00 EUR confirmed subtotal"
     assert summaries["USD"].confirmed_label is None
@@ -422,7 +423,8 @@ def test_large_mixed_digest_keeps_budget_notice_links_and_full_selected_totals()
     assert kwargs["app_url"] in MailLinks(html).links
     assert "35 obligations need attention" in html
     assert "3115.00 PLN confirmed subtotal" in html
-    assert "including any rows omitted from this email" in html
+    assert "Totals also include obligations not shown in this email." not in html
+    assert "Totals also include obligations not shown in this email." not in text
     assert "Additional activity was omitted" in html
     assert "This email was shortened." in text
     assert "Open full data in Oblidog: " + kwargs["app_url"] in text
@@ -455,6 +457,8 @@ def test_seventy_obligations_are_shortened_with_honest_section_and_currency_coun
     assert len(html.encode("utf-8")) <= DAILY_DIGEST_HTML_BUDGET
     assert "70 obligations need attention" in visible
     assert "6230.00 PLN confirmed subtotal" in visible
+    assert "Totals also include obligations not shown in this email." in visible
+    assert "Totals also include obligations not shown in this email." in text
     assert "This email was shortened." in visible
     assert "of 70 obligations in this section" in visible
     assert "of 70 obligations in this section" in text
@@ -537,3 +541,33 @@ def test_impossible_layout_budget_fails_instead_of_sending_oversized_html():
     )
     with pytest.raises(ValueError, match="exceeds HTML budget"):
         render_bounded(**kwargs, html_budget=50)
+
+
+@pytest.mark.parametrize(
+    "language,note",
+    [
+        ("en", "Totals also include obligations not shown in this email."),
+        ("pl", "Podsumowanie uwzględnia też zobowiązania niewyświetlone w wiadomości."),
+        (
+            "de",
+            "Die Summen berücksichtigen auch Zahlungsverpflichtungen, die in dieser E-Mail nicht angezeigt werden.",
+        ),
+    ],
+)
+@pytest.mark.parametrize("omitted", [False, True])
+def test_amounts_note_only_when_obligations_are_hidden(language, note, omitted):
+    context = fixture("normal")
+    # Truncation of unrelated sections must not trigger the amounts note.
+    context["activity_truncated"] = True
+    context["integration_health_truncated"] = True
+    if omitted:
+        section = context["digest"]["sections"][0]
+        section["omitted_count"] = section["count"]
+        section["ledgers"] = []
+    for extension in ("html", "txt"):
+        output = render_email_template(
+            template_name=f"daily_obligation_report.{extension}",
+            context=context,
+            language=language,
+        )
+        assert (note in output) is omitted

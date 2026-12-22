@@ -667,3 +667,26 @@ def test_weekly_trimming_keeps_verification_summary_with_production_dataclasses(
         assert "No overdue" not in body
     assert len(summary.upcoming) == 7
     assert summary.verify_payment_count == 1
+
+
+@pytest.mark.parametrize("language", ["en", "pl", "de"])
+@pytest.mark.parametrize(
+    "complete,percentage,expected",
+    [
+        (True, "75", False),
+        (False, "75", True),
+        (False, None, False),
+    ],
+)
+def test_monthly_progress_note_only_when_needed(
+    language, complete, percentage, expected
+):
+    raw = load_weekly_fixture("normal")
+    for ledger in raw["ledgers"]:
+        for item in ledger["currencies"]:
+            item["total_is_complete"] = complete
+            item["paid_percentage"] = percentage
+    markup, text = render_weekly_fixture(raw, language)
+    note = EmailLocale(language).tr("weekly_progress_notice")
+    for body in (visible_text(markup), text):
+        assert (note in body) is expected

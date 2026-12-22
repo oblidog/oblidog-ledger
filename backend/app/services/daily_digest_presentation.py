@@ -127,9 +127,7 @@ def _currencies(
         if currency is None:
             # Missing currencies could describe incompatible units. Never sum them.
             detail.insert(0, locale.tr("not_totalled"))
-        elif unknown or unconfirmed:
-            detail.insert(0, locale.tr("partial_amounts"))
-        else:
+        elif not unknown and not unconfirmed:
             detail.append(locale.tr("all_confirmed"))
         summaries.append(
             DigestCurrency(

@@ -267,7 +267,15 @@ export default function DailyDigestEmail({
         show={Boolean(digest.currencies.length)}
       >
         <EmailSection title={t("amounts_title")}>
-          <Text style={textStyle}>{t("amounts_intro")}</Text>
+          <TemplateIf
+            tokens={tokens}
+            expression="digest.sections|selectattr('omitted_count', 'defined')|selectattr('omitted_count')|list"
+            show={digest.sections.some((section) =>
+              Boolean(section.omitted_count),
+            )}
+          >
+            <Text style={textStyle}>{t("amounts_omitted_notice")}</Text>
+          </TemplateIf>
           <TemplateLoop
             tokens={tokens}
             expression="currency in digest.currencies"
