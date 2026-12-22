@@ -283,6 +283,45 @@ test("can reopen category actions after saving a category edit", async ({
   ).toBeVisible()
 })
 
+test("preserves category edits and skips writes when the saved category changed", async ({
+  page,
+}) => {
+  await workspace(page, "en", "light")
+  const categoriesPath = `/api/v1/ledgers/${ledgerId}/categories`
+  let category = electricityCategory
+  const writes: string[] = []
+  await page.route(`**${categoriesPath}**`, async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path === categoriesPath && request.method() === "GET") {
+      return route.fulfill({ json: { data: [category], count: 1 } })
+    }
+    if (path.startsWith(`${categoriesPath}/`) && request.method() === "PATCH") {
+      writes.push(path)
+      return route.fulfill({ json: category })
+    }
+    return route.fallback()
+  })
+  await page.goto(`/ledgers/${ledgerId}/categories`)
+  await page
+    .getByRole("button", { name: "More actions for Electricity" })
+    .click()
+  await page.getByRole("menuitem", { name: "Edit category" }).click()
+  const dialog = page.getByRole("dialog", { name: "Edit category" })
+  const description = dialog.getByLabel("Description")
+  await description.fill("Keep this draft")
+  category = { ...category, currency: "PLN" }
+
+  const save = dialog.getByRole("button", { name: "Save changes" })
+  await save.click()
+  await expect(dialog.getByRole("alert")).toContainText(
+    "This category changed while you were editing",
+  )
+  await expect(description).toHaveValue("Keep this draft")
+  await expect(save).toBeDisabled()
+  expect(writes).toEqual([])
+})
+
 test("category edit adapts its fields and save action to the viewport", async ({
   isMobile,
   page,
