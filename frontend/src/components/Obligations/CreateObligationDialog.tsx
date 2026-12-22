@@ -11,13 +11,12 @@ import {
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogTrigger } from "@/components/ui/dialog"
 import { FormDialog } from "@/components/ui/form-dialog"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { NativeDateInput } from "@/components/ui/native-date-input"
 import { useFormDialogDismissal } from "@/components/ui/use-form-dialog-dismissal"
 import { i18n } from "@/i18n"
 import { apiErrorPayload } from "@/i18n/apiErrors"
-import { formatDate } from "@/i18n/format"
 import { handleError } from "@/utils"
 import { categoryQueryKeys } from "../Categories/categoryQueryKeys"
 import { ObligationFieldError } from "./ObligationFieldError"
@@ -30,10 +29,10 @@ import {
 } from "./ObligationValueFields"
 import {
   dueDateRange,
-  isValidPeriod,
   maxBillingPeriod,
   minBillingPeriod,
   monthInputValue,
+  parseMonthInput,
 } from "./obligationLogic"
 import { obligationQueryKeys } from "./obligationQueries"
 import { obligationValueErrors } from "./obligationValidation"
@@ -98,16 +97,11 @@ export function CreateObligationDialog({
   const selectedCategory = manualCategories?.find(
     (category) => category.code === categoryCode,
   )
-  const [year, month] = periodInput.split("-")
-  const periodYear = Number(year)
-  const periodMonth = Number(month)
-  const validPeriod = isValidPeriod(periodYear, periodMonth)
-  const dueDateLimits = dueDateRange(
-    validPeriod ? periodYear : defaultPeriod.year,
-    Number.isInteger(periodMonth) && periodMonth >= 1 && periodMonth <= 12
-      ? periodMonth
-      : defaultPeriod.month,
-  )
+  const parsedPeriod = parseMonthInput(periodInput)
+  const period = parsedPeriod
+    ? { year: Number(parsedPeriod.year), month: Number(parsedPeriod.month) }
+    : defaultPeriod
+  const dueDateLimits = dueDateRange(period.year, period.month)
   const dueDateOutOfRange =
     dueDate !== "" &&
     (dueDate < dueDateLimits.min || dueDate > dueDateLimits.max)
@@ -119,11 +113,11 @@ export function CreateObligationDialog({
     dueDateOutOfRange,
     dataReady,
   })
-  const periodError = validPeriod
+  const periodError = parsedPeriod
     ? undefined
     : i18n.t(
         periodInput
-          ? "app:obligations.supported_billing_years"
+          ? "app:obligations.invalid_billing_period"
           : "app:obligations.billing_period_required",
       )
   const categoryHelp = selectedCategory
@@ -153,7 +147,7 @@ export function CreateObligationDialog({
   })
   const invalid =
     !selectedCategory ||
-    !validPeriod ||
+    !parsedPeriod ||
     Object.values(valueErrors).some(Boolean)
   const defaultExecution = selectedCategory?.automatic_collection
     ? "automatic_collection"
@@ -282,7 +276,7 @@ export function CreateObligationDialog({
               void mutation
                 .mutateAsync({
                   category_code: categoryCode,
-                  period: { year: periodYear, month: periodMonth },
+                  period,
                   data_ready: dataReady,
                   payment_execution: paymentExecution,
                   current_amount: currentAmount || undefined,
@@ -349,7 +343,7 @@ export function CreateObligationDialog({
             <Label htmlFor="obligation-period" required>
               {i18n.t("app:obligations.billing_period")}
             </Label>
-            <Input
+            <NativeDateInput
               id="obligation-period"
               type="month"
               min={minBillingPeriod}
@@ -413,21 +407,7 @@ export function CreateObligationDialog({
             dueDateError={valueErrors.dueDateError}
             setDueDate={setDueDate}
             dueDateLimits={dueDateLimits}
-            describedBy="obligation-due-date-range"
           />
-          <p
-            id="obligation-due-date-range"
-            className="text-xs text-muted-foreground sm:col-span-2 -mt-2"
-          >
-            {i18n.t("app:obligations.between")}{" "}
-            <span className="whitespace-nowrap">
-              {formatDate(dueDateLimits.min)}
-            </span>{" "}
-            {i18n.t("app:obligations.and")}{" "}
-            <span className="whitespace-nowrap">
-              {formatDate(dueDateLimits.max)}
-            </span>
-          </p>
           <details className="sm:col-span-2">
             <summary className="w-fit cursor-pointer rounded-sm py-1 text-sm font-medium">
               {i18n.t("app:obligations.optional_notes")}

@@ -98,13 +98,14 @@ def due_date_range(period: BillingPeriod) -> tuple[date, date]:
     """Return the allowed due-date range for a billing period.
 
     The maximum is the seventh Monday-to-Friday business day after the end of
-    the period. Public holidays are intentionally not included in this rule.
+    the period, capped at the last representable date. Public holidays are
+    intentionally not included in this rule.
     """
 
     minimum = date(period.year, period.month, 1)
     maximum = date(period.year, period.month, monthrange(period.year, period.month)[1])
     business_days = 0
-    while business_days < 7:
+    while business_days < 7 and maximum < date.max:
         maximum += timedelta(days=1)
         if maximum.weekday() < 5:
             business_days += 1

@@ -57,11 +57,15 @@ export function parseMonthInput(value: string) {
 }
 
 export function dueDateRange(year: number, month: number) {
-  const minimum = new Date(Date.UTC(year, month - 1, 1))
-  const maximum = new Date(Date.UTC(year, month, 0))
+  // setUTCFullYear preserves legacy years 1–99, which Date.UTC treats as 1901–1999.
+  const minimum = new Date(0)
+  minimum.setUTCFullYear(year, month - 1, 1)
+  const maximum = new Date(minimum)
+  maximum.setUTCMonth(month, 0)
+  const lastApiDate = Date.UTC(9999, 11, 31)
   let businessDays = 0
 
-  while (businessDays < 7) {
+  while (businessDays < 7 && maximum.getTime() < lastApiDate) {
     maximum.setUTCDate(maximum.getUTCDate() + 1)
     const day = maximum.getUTCDay()
     if (day !== 0 && day !== 6) {

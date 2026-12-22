@@ -897,3 +897,96 @@ test.describe("touch dismissal", () => {
     await expect(name).toHaveValue("")
   })
 })
+
+test.describe("native date inputs with a different browser locale", () => {
+  test.use({ locale: "en-US", timezoneId: "America/Los_Angeles" })
+
+  test("explains December and May dates in Polish and sends unchanged ISO values", async ({
+    page,
+  }) => {
+    await workspace(page, "pl", "dark")
+    const submissions: unknown[] = []
+    await page.route(/\/obligations\/?(?:\?|$)/, async (route) => {
+      if (route.request().method() !== "POST") return route.fallback()
+      submissions.push(route.request().postDataJSON())
+      return route.fulfill({ json: { key: "ELEC-2026-12" } })
+    })
+    await page.goto(`/ledgers/${ledgerId}?year=2026&month=12`)
+    await page.getByRole("button", { name: "Nowe zobowiązanie" }).click()
+    const dialog = page.getByRole("dialog", {
+      name: "Utwórz ręczne zobowiązanie",
+    })
+    const period = dialog.getByLabel("Okres rozliczeniowy", { exact: true })
+    const issue = dialog.getByLabel("Data wystawienia", { exact: true })
+    const due = dialog.getByLabel("Termin płatności", { exact: true })
+
+    await expect(period).toHaveAttribute("type", "month")
+    await expect(period).toHaveAccessibleDescription(/Wybrano: grudzień 2026/)
+    await expect(issue).toHaveAttribute("type", "date")
+    await expect(issue).toHaveAccessibleDescription(
+      /kolejności widocznej w polu/,
+    )
+    await expect(issue).toHaveCSS("color-scheme", "dark")
+    await expect(period).toHaveCSS("color-scheme", "dark")
+    await dialog.getByLabel("Kategoria", { exact: true }).selectOption("ELEC")
+    const save = dialog.getByRole("button", { name: "Zapisz do uzupełnienia" })
+    // Simulate a browser that exposes the month control as a text field.
+    await period.evaluate((element) => {
+      if (element instanceof HTMLInputElement) element.type = "text"
+    })
+    for (const invalidMonth of ["2026-05-12", "2026-5"]) {
+      await period.fill(invalidMonth)
+      await expect(period).toHaveAttribute("aria-invalid", "true")
+      await expect(save).toBeDisabled()
+    }
+    await period.evaluate((element) => {
+      if (element instanceof HTMLInputElement) element.type = "month"
+    })
+    await period.fill("2026-12")
+    await expect(period).toHaveAttribute("aria-invalid", "false")
+    await issue.fill("2026-05-12")
+    await due.fill("2026-12-05")
+    await expect(issue).toHaveAccessibleDescription("Wybrano: 12 maja 2026")
+    await expect(due).toHaveAccessibleDescription(
+      /od 1 grudnia 2026.*Wybrano: 5 grudnia 2026/,
+    )
+    await expect(due).toHaveAttribute("min", "2026-12-01")
+    await save.click()
+    await expect(dialog).toBeHidden()
+    expect(submissions).toEqual([
+      {
+        category_code: "ELEC",
+        period: { year: 2026, month: 12 },
+        issue_date: "2026-05-12",
+        due_date: "2026-12-05",
+        data_ready: false,
+      },
+    ])
+  })
+
+  test("keeps the light category calendar native and previews the selected ISO date", async ({
+    page,
+  }) => {
+    await workspace(page, "pl", "light")
+    const previews: unknown[] = []
+    await page.route(/\/categories\/schedule-preview(?:\?|$)/, (route) => {
+      previews.push(route.request().postDataJSON())
+      return route.fulfill({
+        json: { due_date: "2026-12-05", scheduled_date: "2026-12-05" },
+      })
+    })
+    await page.goto(`/ledgers/${ledgerId}/categories`)
+    await page.getByRole("button", { name: "Nowa kategoria" }).click()
+    const dialog = page.getByRole("dialog", { name: "Utwórz kategorię" })
+    const due = dialog.getByLabel("Termin pierwszej płatności")
+    await expect(due).toHaveAttribute("type", "date")
+    await expect(due).toHaveCSS("color-scheme", "light")
+    await due.fill("2026-12-05")
+    await expect(due).toHaveAccessibleDescription("Wybrano: 5 grudnia 2026")
+    await expect
+      .poll(() => previews.at(-1))
+      .toMatchObject({
+        first_due_date: "2026-12-05",
+      })
+  })
+})

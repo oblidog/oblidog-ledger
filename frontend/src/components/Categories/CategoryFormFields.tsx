@@ -22,6 +22,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { NativeDateInput } from "@/components/ui/native-date-input"
 import {
   Select,
   SelectContent,
@@ -30,7 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { i18n } from "@/i18n"
-import { getLocale } from "@/i18n/format"
+import { formatDate } from "@/i18n/format"
 import { recurrencePreset } from "./categoryPresentation"
 
 export function AutomaticCollectionField<T extends FieldValues>({
@@ -184,12 +185,6 @@ export function PaymentScheduleFields<T extends FieldValues>({
     retry: false,
   })
   const nextDueDate = valid && settled ? preview.data?.due_date : undefined
-  const formatDate = (value: string) =>
-    new Intl.DateTimeFormat(getLocale(), {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).format(new Date(`${value}T12:00:00`))
 
   return (
     <section className="space-y-4 border-t pt-4">
@@ -210,7 +205,7 @@ export function PaymentScheduleFields<T extends FieldValues>({
           <FormItem>
             <FormLabel>{i18n.t("app:categories.first_payment_due")}</FormLabel>
             <FormControl>
-              <Input
+              <NativeDateInput
                 type="date"
                 {...field}
                 value={(field.value as string) ?? ""}
