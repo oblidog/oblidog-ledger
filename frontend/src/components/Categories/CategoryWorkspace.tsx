@@ -1,8 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { ArrowDownUp, Search } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import type { CategoryPublic } from "@/client"
 import {
   DataTable,
   type DataTableFeatures,
@@ -23,18 +22,19 @@ import { domainLabel } from "@/i18n/domainLabels"
 
 import { CategoryActions } from "./CategoryActions"
 import { CreateGroupDialog, ManageGroupsDialog } from "./CategoryGroupDialogs"
+import { CategoryMobileList } from "./CategoryMobileList"
 import { CategoryPaymentAction } from "./CategoryPaymentAction"
 import { CreateCategoryDialog } from "./CreateCategoryDialog"
 import {
+  type CategoryRow,
   categoryCounterparty,
-  firstScheduledPeriod,
+  categoryRecurrenceLabel,
 } from "./categoryPresentation"
 import {
   useCategoryArchiveActions,
   useCategoryQueries,
 } from "./useCategoryWorkspaceData"
 
-type CategoryRow = CategoryPublic & { groupName: string }
 const FILTER_ALL = "all"
 
 export function CategoryWorkspace({
@@ -63,7 +63,7 @@ export function CategoryWorkspace({
       group: params.get("group") || FILTER_ALL,
       query: params.get("q") || "",
       status: params.get("status") || "active",
-      sort: params.get("sort") || "name",
+      sort: params.get("sort") === "group" ? "group" : "name",
     }
   }
   const [filters] = useState(initialFilters)
@@ -154,8 +154,8 @@ export function CategoryWorkspace({
       })
   }, [categories, groupFilter, groups, query, sortBy, statusFilter, t])
 
-  const columns = useMemo<ColumnDef<DataTableFeatures, CategoryRow>[]>(() => {
-    const categoryActions = (category: CategoryRow) => (
+  const categoryActions = useCallback(
+    (category: CategoryRow) => (
       <CategoryActions
         ledgerId={ledgerId}
         category={category}
@@ -165,9 +165,12 @@ export function CategoryWorkspace({
         onArchive={archiveCategory}
         onRestore={restoreCategory}
       />
-    )
+    ),
+    [archiveCategory, canEdit, demoPreview, groups, ledgerId, restoreCategory],
+  )
 
-    const categoryColumns: ColumnDef<DataTableFeatures, CategoryRow>[] = [
+  const columns = useMemo<ColumnDef<DataTableFeatures, CategoryRow>[]>(
+    () => [
       {
         accessorKey: "name",
         header: () => (
@@ -176,37 +179,34 @@ export function CategoryWorkspace({
           </Button>
         ),
         cell: ({ row }) => (
-          <div className={isMobile ? "flex items-start gap-2" : undefined}>
-            {isMobile && categoryActions(row.original)}
-            <div>
-              <p
-                className={
-                  !row.original.is_active
-                    ? "font-medium text-muted-foreground line-through"
-                    : "font-medium"
-                }
+          <div>
+            <p
+              className={
+                !row.original.is_active
+                  ? "font-medium text-muted-foreground line-through"
+                  : "font-medium"
+              }
+            >
+              {row.original.name}
+            </p>
+            <div className="mt-1 flex max-w-56 items-center gap-2 text-sm text-muted-foreground">
+              <CounterpartyLogo
+                counterparty={categoryCounterparty(row.original)}
+                className="size-5"
+              />
+              <span
+                className="truncate"
+                title={categoryCounterparty(row.original)?.name}
               >
-                {row.original.name}
-              </p>
-              <div className="mt-1 flex max-w-56 items-center gap-2 text-sm text-muted-foreground">
-                <CounterpartyLogo
-                  counterparty={categoryCounterparty(row.original)}
-                  className="size-5"
-                />
-                <span
-                  className="truncate"
-                  title={categoryCounterparty(row.original)?.name}
-                >
-                  {categoryCounterparty(row.original)?.name ||
-                    t("app:categories.not_assigned")}
-                </span>
-              </div>
-              {row.original.description && (
-                <p className="max-w-56 truncate text-sm text-muted-foreground">
-                  {row.original.description}
-                </p>
-              )}
+                {categoryCounterparty(row.original)?.name ||
+                  t("app:categories.not_assigned")}
+              </span>
             </div>
+            {row.original.description && (
+              <p className="max-w-56 truncate text-sm text-muted-foreground">
+                {row.original.description}
+              </p>
+            )}
           </div>
         ),
       },
@@ -241,15 +241,7 @@ export function CategoryWorkspace({
       {
         id: "recurrence",
         header: t("app:categories.recurrence"),
-        cell: ({ row }) =>
-          firstScheduledPeriod(row.original)
-            ? t(
-                row.original.recurrence_unit === "year"
-                  ? "app:messages.years"
-                  : "app:messages.months",
-                { count: row.original.recurrence_interval ?? 0 },
-              )
-            : t("app:categories.none"),
+        cell: ({ row }) => categoryRecurrenceLabel(row.original, t),
       },
       { accessorKey: "currency", header: t("app:categories.currency") },
       {
@@ -263,25 +255,14 @@ export function CategoryWorkspace({
           </span>
         ),
       },
-    ]
-    if (!isMobile) {
-      categoryColumns.push({
+      {
         id: "actions",
         header: t("app:categories.actions"),
         cell: ({ row }) => categoryActions(row.original),
-      })
-    }
-    return categoryColumns
-  }, [
-    archiveCategory,
-    canEdit,
-    demoPreview,
-    groups,
-    isMobile,
-    ledgerId,
-    restoreCategory,
-    t,
-  ])
+      },
+    ],
+    [categoryActions, t],
+  )
 
   const createCategory = (
     <CreateCategoryDialog
@@ -351,8 +332,8 @@ export function CategoryWorkspace({
           </div>
         )}
       <div className="space-y-4">
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_160px]">
-          <div className="relative">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-[minmax(0,1fr)_180px_160px]">
+          <div className="relative col-span-2 md:col-span-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
@@ -363,22 +344,32 @@ export function CategoryWorkspace({
             />
           </div>
           <Select value={groupFilter} onValueChange={setGroupFilter}>
-            <SelectTrigger aria-label={t("app:categories.group")}>
+            <SelectTrigger
+              className="min-w-0 max-w-full max-md:w-full *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
+              aria-label={t("app:categories.group")}
+            >
               <SelectValue placeholder={t("app:categories.all_groups")} />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="max-w-(--radix-select-content-available-width)">
               <SelectItem value={FILTER_ALL}>
                 {t("app:categories.all_groups")}
               </SelectItem>
               {groups.map((group) => (
-                <SelectItem key={group.id} value={group.id}>
+                <SelectItem
+                  key={group.id}
+                  value={group.id}
+                  className="whitespace-normal [overflow-wrap:anywhere]"
+                >
                   {group.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger aria-label={t("app:categories.status")}>
+            <SelectTrigger
+              className="min-w-0 max-w-full max-md:w-full"
+              aria-label={t("app:categories.status")}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -394,9 +385,40 @@ export function CategoryWorkspace({
             </SelectContent>
           </Select>
         </div>
-        <div className="overflow-hidden rounded-lg border">
-          <DataTable columns={columns} data={rows} />
-        </div>
+        {isMobile ? (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <label
+                htmlFor="category-sort"
+                className="text-sm text-muted-foreground"
+              >
+                {t("app:categories.sort_by")}
+              </label>
+              <Select value={sortBy} onValueChange={setSortBy}>
+                <SelectTrigger id="category-sort" className="min-w-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="name">
+                    {t("app:categories.name")}
+                  </SelectItem>
+                  <SelectItem value="group">
+                    {t("app:categories.group")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <CategoryMobileList
+              key={JSON.stringify([groupFilter, query, sortBy, statusFilter])}
+              rows={rows}
+              renderActions={categoryActions}
+            />
+          </>
+        ) : (
+          <div className="overflow-hidden rounded-lg border">
+            <DataTable columns={columns} data={rows} />
+          </div>
+        )}
       </div>
     </div>
   )

@@ -158,6 +158,7 @@ test("viewers cannot access System run from ledger tools", async ({
 test("category filters and primary action survive the simpler table", async ({
   page,
 }, info) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
   await workspace(page, "en", "dark")
   await page.goto(`/ledgers/${ledgerId}/categories`)
   await expect(
@@ -205,6 +206,112 @@ test("category filters and primary action survive the simpler table", async ({
   await expect(dialog.getByLabel("Group", { exact: true })).toContainText(
     "Household",
   )
+})
+
+test("narrow categories expose actions and details without horizontal scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await workspace(page, "de", "dark")
+
+  const longName = "Abwasserversorgungsbetriebskostenabrechnung"
+  const longGroup = "Zahlungsverpflichtungsverwaltungskosten"
+  const supplier = "Wasserversorgungsdienstleistungsgesellschaft"
+  const categories = [
+    {
+      ...electricityCategory,
+      name: longName,
+      code: "AQUA",
+      description: "Jährliche Abrechnung",
+      counterparty: {
+        id: "supplier",
+        name: supplier,
+        short_name: null,
+        logo_url: null,
+      },
+    },
+    {
+      ...electricityCategory,
+      id: "phone",
+      name: "Telefon",
+      code: "KOMM",
+      category_group_id: "communications",
+    },
+  ]
+  await page.route(
+    /\/api\/v1\/ledgers\/[^/?]+\/category-groups\/?(?:\?|$)/,
+    (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            { id: "group", name: longGroup, is_active: true },
+            { id: "communications", name: "Kommunikation", is_active: true },
+          ],
+          count: 2,
+        },
+      }),
+  )
+  await page.route(
+    /\/api\/v1\/ledgers\/[^/?]+\/categories\/?(?:\?|$)/,
+    (route) =>
+      route.fulfill({ json: { data: categories, count: categories.length } }),
+  )
+
+  await page.goto(`/ledgers/${ledgerId}/categories`)
+  const list = page.getByRole("list", { name: "Kategorien", exact: true })
+  const rows = list.getByRole("listitem")
+  const water = rows.filter({ hasText: longName })
+  const menu = water.getByRole("button", {
+    name: `Weitere Aktionen für ${longName}`,
+  })
+  await expect(page.getByRole("table")).toHaveCount(0)
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText(longName)
+  await expect(water.getByText(longGroup, { exact: true })).toBeVisible()
+  await expect(water.getByText(supplier, { exact: true })).toBeVisible()
+  await menu.scrollIntoViewIfNeeded()
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  await menu.click()
+  await expect(
+    page.getByRole("menuitem", { name: "Zahlungsverpflichtungen anzeigen" }),
+  ).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  await water.getByText("Details", { exact: true }).click()
+  await expect(water.getByText("AQUA", { exact: true })).toBeVisible()
+  await expect(water.getByText("Jährliche Abrechnung")).toBeVisible()
+  expect(
+    await list.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBe(0)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320)
+
+  await page.getByRole("combobox", { name: "Sortieren nach" }).click()
+  await page.getByRole("option", { name: "Gruppe", exact: true }).click()
+  await expect(rows.first()).toContainText("Telefon")
+  await expect(page).toHaveURL(/sort=group/)
+
+  const group = page.getByRole("combobox", { name: "Gruppe", exact: true })
+  await group.click()
+  await page.getByRole("option", { name: longGroup, exact: true }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(water).toBeVisible()
+  await expect(page).toHaveURL(/group=group/)
+
+  const search = page.getByRole("textbox", {
+    name: "Nach Name oder Code suchen",
+  })
+  await search.fill("KOMM")
+  await expect(rows).toHaveCount(0)
+  await search.fill("AQUA")
+  await expect(water).toBeVisible()
+  await search.fill(longName)
+  await expect(water).toBeVisible()
+  await page.getByRole("combobox", { name: "Status", exact: true }).click()
+  await page.getByRole("option", { name: "Archiviert", exact: true }).click()
+  await expect(rows).toHaveCount(0)
+  await expect(page).toHaveURL(/status=archived/)
 })
 
 test("keeps the category actions menu open while categories refetch", async ({
