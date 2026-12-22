@@ -126,6 +126,7 @@
   "due_date_outside_period": "Wähle ein Fälligkeitsdatum im unten angegebenen Zeitraum.",
   "due_date_required": "Gib ein Fälligkeitsdatum ein.",
   "issue_date_after_due_date": "Das Ausstellungsdatum darf nicht nach dem Fälligkeitsdatum liegen.",
+  "invalid_billing_period": "Wähle einen gültigen Monat zwischen 1970 und 2199.",
   "billing_period_required": "Wähle einen Abrechnungszeitraum.",
   "loading_categories": "Kategorien werden geladen…",
   "could_not_load_categories": "Kategorien konnten nicht geladen werden.",

@@ -929,6 +929,21 @@ test.describe("native date inputs with a different browser locale", () => {
     await expect(issue).toHaveCSS("color-scheme", "dark")
     await expect(period).toHaveCSS("color-scheme", "dark")
     await dialog.getByLabel("Kategoria", { exact: true }).selectOption("ELEC")
+    const save = dialog.getByRole("button", { name: "Zapisz do uzupełnienia" })
+    // Simulate a browser that exposes the month control as a text field.
+    await period.evaluate((element) => {
+      if (element instanceof HTMLInputElement) element.type = "text"
+    })
+    for (const invalidMonth of ["2026-05-12", "2026-5"]) {
+      await period.fill(invalidMonth)
+      await expect(period).toHaveAttribute("aria-invalid", "true")
+      await expect(save).toBeDisabled()
+    }
+    await period.evaluate((element) => {
+      if (element instanceof HTMLInputElement) element.type = "month"
+    })
+    await period.fill("2026-12")
+    await expect(period).toHaveAttribute("aria-invalid", "false")
     await issue.fill("2026-05-12")
     await due.fill("2026-12-05")
     await expect(issue).toHaveAccessibleDescription("Wybrano: 12 maja 2026")
@@ -936,7 +951,7 @@ test.describe("native date inputs with a different browser locale", () => {
       /od 1 grudnia 2026.*Wybrano: 5 grudnia 2026/,
     )
     await expect(due).toHaveAttribute("min", "2026-12-01")
-    await dialog.getByRole("button", { name: "Zapisz do uzupełnienia" }).click()
+    await save.click()
     await expect(dialog).toBeHidden()
     expect(submissions).toEqual([
       {

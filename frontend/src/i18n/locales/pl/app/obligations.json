@@ -126,6 +126,7 @@
   "due_date_outside_period": "Wybierz termin płatności z zakresu podanego poniżej.",
   "due_date_required": "Wpisz termin płatności.",
   "issue_date_after_due_date": "Data wystawienia nie może być późniejsza niż termin płatności.",
+  "invalid_billing_period": "Wybierz prawidłowy miesiąc z lat 1970–2199.",
   "billing_period_required": "Wybierz okres rozliczeniowy.",
   "loading_categories": "Wczytywanie kategorii…",
   "could_not_load_categories": "Nie udało się wczytać kategorii.",

@@ -126,6 +126,7 @@
   "due_date_outside_period": "Choose a due date within the range shown below.",
   "due_date_required": "Enter a due date.",
   "issue_date_after_due_date": "The issue date must be on or before the due date.",
+  "invalid_billing_period": "Choose a valid month from 1970 to 2199.",
   "billing_period_required": "Choose a billing period.",
   "loading_categories": "Loading categories…",
   "could_not_load_categories": "Categories could not be loaded.",
