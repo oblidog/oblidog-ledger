@@ -190,17 +190,6 @@ export function CategoryWorkspace({
                 {row.original.description}
               </p>
             )}
-            {row.original.id !== latestCreatedCategory?.id && (
-              <div className="mt-2">
-                <CategoryPaymentAction
-                  category={row.original}
-                  ledgerId={ledgerId}
-                  groups={groups}
-                  canEdit={canEdit}
-                  demoPreview={demoPreview}
-                />
-              </div>
-            )}
           </div>
         ),
       },
@@ -265,6 +254,8 @@ export function CategoryWorkspace({
             ledgerId={ledgerId}
             category={row.original}
             groups={groups}
+            canEdit={canEdit}
+            demoPreview={demoPreview}
             onArchive={archiveCategory}
             onRestore={restoreCategory}
           />
@@ -276,7 +267,6 @@ export function CategoryWorkspace({
       canEdit,
       demoPreview,
       groups,
-      latestCreatedCategory?.id,
       ledgerId,
       restoreCategory,
       t,
@@ -333,21 +323,23 @@ export function CategoryWorkspace({
           )}
         </div>
       )}
-      {latestCreatedCategory?.is_active && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
-          <p className="min-w-0 break-words text-sm">
-            {t("app:categories.category_next_step", {
-              name: latestCreatedCategory.name,
-            })}
-          </p>
-          <CategoryPaymentAction
-            category={latestCreatedCategory}
-            ledgerId={ledgerId}
-            groups={groups}
-            canEdit={canEdit}
-          />
-        </div>
-      )}
+      {canEdit &&
+        latestCreatedCategory?.is_active &&
+        latestCreatedCategory.data_source_policy !== "manual" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+            <p className="min-w-0 break-words text-sm">
+              {t("app:categories.category_next_step", {
+                name: latestCreatedCategory.name,
+              })}
+            </p>
+            <CategoryPaymentAction
+              category={latestCreatedCategory}
+              ledgerId={ledgerId}
+              groups={groups}
+              canEdit={canEdit}
+            />
+          </div>
+        )}
       <div className="space-y-4">
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_160px]">
           <div className="relative">
@@ -393,14 +385,7 @@ export function CategoryWorkspace({
           </Select>
         </div>
         <div className="overflow-hidden rounded-lg border">
-          <DataTable
-            columns={
-              demoPreview
-                ? columns.filter((column) => column.id !== "actions")
-                : columns
-            }
-            data={rows}
-          />
+          <DataTable columns={columns} data={rows} />
         </div>
       </div>
     </div>

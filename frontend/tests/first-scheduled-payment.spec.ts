@@ -56,6 +56,7 @@ async function mockWorkspace(
     firstDueDate = category.first_due_date,
     otherPayments = [] as ObligationPublic[],
     unscheduled = false,
+    manual = false,
     viewer = false,
     demoWrites = undefined as boolean | undefined,
     language = "en",
@@ -69,7 +70,11 @@ async function mockWorkspace(
   let savedObligation: ObligationPublic = obligation
   const savedCategory = {
     ...category,
-    data_source_policy: automatic ? "automatic" : category.data_source_policy,
+    data_source_policy: manual
+      ? "manual"
+      : automatic
+        ? "automatic"
+        : category.data_source_policy,
     first_due_date: unscheduled ? null : firstDueDate,
   }
   const submissions: unknown[] = []
@@ -206,15 +211,17 @@ async function mockWorkspace(
       if (!post) {
         const year = searchParams.get("year")
         const month = searchParams.get("month")
+        const categoryCode = searchParams.get("category_code")
         const payments = exists
           ? [...otherPayments, savedObligation]
           : otherPayments
         return list(
           payments
             .filter(
-              ({ period }) =>
+              ({ period, category_code }) =>
                 (!year || period.year === Number(year)) &&
-                (!month || period.month === Number(month)),
+                (!month || period.month === Number(month)) &&
+                (!categoryCode || category_code === categoryCode),
             )
             .sort((a, b) => b.key.localeCompare(a.key)),
         )
@@ -241,6 +248,31 @@ async function mockWorkspace(
     return list([])
   })
   return submissions
+}
+
+async function viewCategoryObligations(page: Page) {
+  await page
+    .getByRole("button", { name: `More actions for ${category.name}` })
+    .click()
+  await page.getByRole("menuitem", { name: "View obligations" }).click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === ledgerPath &&
+      url.searchParams.get("category") === category.code &&
+      url.searchParams.get("period") === "all" &&
+      url.searchParams.get("lifecycle") === "" &&
+      !url.searchParams.has("firstPayment"),
+  )
+}
+
+async function openSavedPayment(page: Page) {
+  const row = page
+    .getByTestId(/obligation-(row|card)$/)
+    .filter({ hasText: obligation.key })
+  await row.getByText(category.name, { exact: true }).click()
+  await expect(
+    page.getByRole("dialog").getByRole("heading", { name: category.name }),
+  ).toBeVisible()
 }
 
 test("creates the first recurring payment through the ordinary forms and reopens it", async ({
@@ -307,13 +339,13 @@ test("creates the first recurring payment through the ordinary forms and reopens
   ])
 
   await page.goto(`${ledgerPath}/categories`)
-  await page
-    .getByRole("link", { name: `First payment for ${category.name}` })
-    .click()
   await expect(
-    dialog.getByRole("heading", { name: category.name }),
-  ).toBeVisible()
+    page.getByRole("link", { name: /First payment for/ }),
+  ).toHaveCount(0)
+  await viewCategoryObligations(page)
+  await expect(dialog).toHaveCount(0)
   await page.reload()
+  await openSavedPayment(page)
   await expect(
     dialog.getByRole("heading", { name: category.name }),
   ).toBeVisible()
@@ -394,10 +426,9 @@ test("forgets a started guide when it is turned off", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Turn off setup guide" }).click()
   await expect(menu).toHaveCount(0)
 
-  await page.goto(`${ledgerPath}/categories`)
-  await page
-    .getByRole("link", { name: `First payment for ${category.name}` })
-    .click()
+  await page.goto(
+    `${ledgerPath}?year=2026&month=11&category=INET&firstPayment=INET`,
+  )
   await dialog
     .getByRole("button", { name: "Save for completion", exact: true })
     .click()
@@ -471,9 +502,9 @@ for (const demoWrites of [true, false]) {
     await expect(
       page.getByRole("button", { name: "New category" }),
     ).toHaveCount(0)
-    await page
-      .getByRole("link", { name: `First payment for ${category.name}` })
-      .click()
+    await viewCategoryObligations(page)
+    await expect(page).toHaveURL(/setupPreview=true/)
+    await openSavedPayment(page)
     const dialog = page.getByRole("dialog")
     await expect(
       dialog.getByRole("heading", { name: category.name }),
@@ -495,28 +526,23 @@ test("demo guide keeps a missing hybrid payment read-only when demo writes are e
     name: "See how recurring payments work",
   })
   await guide.getByRole("link", { name: "Open categories" }).click()
-  const firstPayment = page.getByRole("link", {
-    name: `First payment for ${category.name}`,
-  })
+  await page
+    .getByRole("button", { name: `More actions for ${category.name}` })
+    .click()
   await expect(
-    page.getByRole("button", { name: /More actions for/ }),
+    page.getByRole("menuitem", { name: "Edit category" }),
   ).toHaveCount(0)
-  await firstPayment.click()
-  await expect(
-    page.getByText(/This category has no saved payment to preview/),
-  ).toBeVisible()
+  await page.keyboard.press("Escape")
+  await viewCategoryObligations(page)
+  await expect(page).toHaveURL(/setupPreview=true/)
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(
     page.getByRole("button", { name: "New obligation" }),
   ).toHaveCount(0)
-  await page.getByRole("link", { name: "Open categories" }).click()
-  await expect(firstPayment).toBeVisible()
-  await expect(page.getByRole("button", { name: "New category" })).toHaveCount(
-    0,
-  )
 
-  await page.goto(`${ledgerPath}/categories`)
-  await firstPayment.click()
+  await page.goto(
+    `${ledgerPath}?year=2026&month=11&category=INET&firstPayment=INET`,
+  )
   await expect(
     page
       .getByRole("dialog")
@@ -561,23 +587,45 @@ test("opens the obligation if the scheduler creates it before form submission", 
   ).toBeVisible()
 })
 
-for (const [language, label] of [
-  ["pl", "Pierwsza płatność dla kategorii Home internet"],
-  ["de", "Erste Zahlung für Home internet"],
+for (const [language, actions, label] of [
+  ["pl", "Więcej akcji dla Home internet", "Zobacz zobowiązania"],
+  [
+    "de",
+    "Weitere Aktionen für Home internet",
+    "Zahlungsverpflichtungen anzeigen",
+  ],
 ] as const) {
-  test(`${language}: opens a generated payment from the category`, async ({
+  test(`${language}: opens the filtered obligations list from a category`, async ({
     page,
   }) => {
     const submissions = await mockWorkspace(page, {
       firstExists: true,
       automatic: true,
       language,
+      otherPayments: [
+        {
+          ...obligation,
+          id: "another-category-obligation",
+          key: "RENT-2026-11",
+          category_code: "RENT",
+        },
+      ],
     })
     await page.goto(`${ledgerPath}/categories`)
-    await page.getByRole("link", { name: label }).click()
+    await page.getByRole("button", { name: actions }).click()
+    await page.getByRole("menuitem", { name: label }).click()
+    await expect(page).toHaveURL(/category=INET/)
+    await expect(page.getByRole("dialog")).toHaveCount(0)
     await expect(
-      page.getByRole("dialog").getByRole("heading", { name: category.name }),
+      page
+        .getByTestId(/obligation-(row|card)$/)
+        .filter({ hasText: obligation.key }),
     ).toBeVisible()
+    await expect(
+      page
+        .getByTestId(/obligation-(row|card)$/)
+        .filter({ hasText: "RENT-2026-11" }),
+    ).toHaveCount(0)
     expect(submissions).toHaveLength(0)
   })
 }
@@ -604,10 +652,9 @@ test("opens the earliest recorded automatic payment after an ungenerated anchor"
       },
     ],
   })
-  await page.goto(`${ledgerPath}/categories`)
-  await page
-    .getByRole("link", { name: `First payment for ${category.name}` })
-    .click()
+  await page.goto(
+    `${ledgerPath}?period=all&lifecycle=&category=INET&firstPayment=INET`,
+  )
   const dialog = page.getByRole("dialog")
   await expect(
     dialog
@@ -623,20 +670,19 @@ test("opens the earliest recorded automatic payment after an ungenerated anchor"
   expect(submissions).toHaveLength(0)
 })
 
-test("offers schedule setup for a category without a first due date", async ({
+test("keeps schedule setup off the category list for an unscheduled manual category", async ({
   page,
 }) => {
-  await mockWorkspace(page, { unscheduled: true })
+  await mockWorkspace(page, { unscheduled: true, manual: true })
   await page.goto(`${ledgerPath}/categories`)
   await expect(
     page.getByRole("link", { name: /First payment for/ }),
   ).toHaveCount(0)
-  await page
-    .getByRole("button", { name: `Set up schedule for ${category.name}` })
-    .click()
   await expect(
-    page.getByRole("dialog").getByLabel("First payment due"),
-  ).toBeVisible()
+    page.getByRole("button", { name: /Set up schedule/ }),
+  ).toHaveCount(0)
+  await viewCategoryObligations(page)
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
 test("does not offer the creation form to a viewer", async ({ page }) => {
