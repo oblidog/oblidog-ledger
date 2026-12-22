@@ -430,7 +430,17 @@ export default function WeeklyOverviewEmail({
                       )}
                     </strong>
                   </Text>
-                  <Text style={detailStyle}>{t("weekly_progress_notice")}</Text>
+                  <TemplateIf
+                    tokens={tokens}
+                    expression="not item.total_is_complete and item.paid_percentage is not none"
+                    show={
+                      !item.total_is_complete && item.paid_percentage !== null
+                    }
+                  >
+                    <Text style={detailStyle}>
+                      {t("weekly_progress_notice")}
+                    </Text>
+                  </TemplateIf>
                   <TemplateIf
                     tokens={tokens}
                     expression="item.incomplete_count > 0"
