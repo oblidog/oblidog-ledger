@@ -14,6 +14,7 @@ import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { useFormDialogDismissal } from "@/components/ui/use-form-dialog-dismissal"
 import { i18n } from "@/i18n"
 import { apiErrorPayload } from "@/i18n/apiErrors"
 import { formatDate } from "@/i18n/format"
@@ -64,9 +65,11 @@ export function CreateObligationDialog({
   const [categoryCode, setCategoryCode] = useState(
     firstPayment?.categoryCode ?? "",
   )
-  const [periodInput, setPeriodInput] = useState(
-    monthInputValue(String(defaultPeriod.year), String(defaultPeriod.month)),
+  const initialPeriod = monthInputValue(
+    String(defaultPeriod.year),
+    String(defaultPeriod.month),
   )
+  const [periodInput, setPeriodInput] = useState(initialPeriod)
   const [paymentExecution, setPaymentExecution] = useState<
     PaymentExecution | null | undefined
   >(undefined)
@@ -81,10 +84,8 @@ export function CreateObligationDialog({
     if (!open) {
       return
     }
-    setPeriodInput(
-      monthInputValue(String(defaultPeriod.year), String(defaultPeriod.month)),
-    )
-  }, [defaultPeriod.month, defaultPeriod.year, open])
+    setPeriodInput(initialPeriod)
+  }, [initialPeriod, open])
   const submitLock = useRef(false)
   const queryClient = useQueryClient()
   const categories = useQuery({
@@ -154,6 +155,24 @@ export function CreateObligationDialog({
     !selectedCategory ||
     !validPeriod ||
     Object.values(valueErrors).some(Boolean)
+  const defaultExecution = selectedCategory?.automatic_collection
+    ? "automatic_collection"
+    : null
+  const effectiveExecution =
+    paymentExecution === undefined ? defaultExecution : paymentExecution
+  function resetDraft() {
+    setCategoryCode(firstPayment?.categoryCode ?? "")
+    setPeriodInput(initialPeriod)
+    setPaymentExecution(undefined)
+    setDataReady(false)
+    setCurrentAmount("")
+    setAmountBadInput(false)
+    setIssueDate("")
+    setDueDate("")
+    setNotes("")
+    setConflictKey(null)
+  }
+
   const mutation = useMutation({
     mutationFn: (requestBody: ObligationCreate) =>
       ObligationsService.createObligation({ ledgerId, requestBody }),
@@ -185,13 +204,7 @@ export function CreateObligationDialog({
         )
         firstPayment.onResolved(obligation.key)
       } else {
-        setCategoryCode("")
-        setDataReady(false)
-        setCurrentAmount("")
-        setAmountBadInput(false)
-        setIssueDate("")
-        setDueDate("")
-        setNotes("")
+        resetDraft()
         setDialogOpen(false)
       }
       void queryClient.invalidateQueries({
@@ -199,17 +212,29 @@ export function CreateObligationDialog({
       })
     },
   })
+  const { requestClose, confirmation } = useFormDialogDismissal({
+    dirty:
+      categoryCode !== (firstPayment?.categoryCode ?? "") ||
+      periodInput !== initialPeriod ||
+      effectiveExecution !== defaultExecution ||
+      dataReady ||
+      currentAmount !== "" ||
+      amountBadInput ||
+      issueDate !== "" ||
+      dueDate !== "" ||
+      notes !== "",
+    saving: mutation.isPending,
+    close: () => {
+      resetDraft()
+      if (firstPayment) firstPayment.onClose()
+      else setDialogOpen(false)
+    },
+  })
+
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        if (firstPayment) {
-          if (!next && !mutation.isPending) firstPayment.onClose()
-        } else {
-          if (!next) setAmountBadInput(false)
-          setDialogOpen(next)
-        }
-      }}
+      onOpenChange={(next) => (next ? setDialogOpen(true) : requestClose())}
     >
       {!firstPayment && (
         <DialogTrigger asChild>
@@ -368,13 +393,7 @@ export function CreateObligationDialog({
             }}
           />
           <PaymentExecutionField
-            value={
-              paymentExecution === undefined
-                ? selectedCategory?.automatic_collection
-                  ? "automatic_collection"
-                  : null
-                : paymentExecution
-            }
+            value={effectiveExecution}
             onChange={setPaymentExecution}
             wrapLabel
             disabled={mutation.isPending}
@@ -464,6 +483,7 @@ export function CreateObligationDialog({
           </fieldset>
         </div>
       </FormDialog>
+      {confirmation}
     </Dialog>
   )
 }

@@ -134,6 +134,7 @@
   "hybrid": "Hybrid",
   "category_updated": "Category updated",
   "more_actions_for": "More actions for {{value1}}",
+  "edit_conflict": "This category changed while you were editing. Copy your edits, then close and reopen the form to load the latest settings.",
   "edit_category": "Edit category",
   "update_the_category_and_its_obligation_configuration": "Update the category and its obligation configuration.",
   "save_changes": "Save changes",

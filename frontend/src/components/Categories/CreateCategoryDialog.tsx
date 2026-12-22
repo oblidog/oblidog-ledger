@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useFormDialogDismissal } from "@/components/ui/use-form-dialog-dismissal"
 import {
   assignCategoryCounterparty,
   type CounterpartySummary,
@@ -126,8 +127,21 @@ export function CreateCategoryDialog({
     onError: handleError.bind(showErrorToast),
   })
 
+  const { requestClose, confirmation } = useFormDialogDismissal({
+    dirty: form.formState.isDirty || counterparty !== null,
+    saving: mutation.isPending,
+    close: () => {
+      form.reset()
+      setCounterparty(null)
+      setOpen(false)
+    },
+  })
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (next ? setOpen(true) : requestClose())}
+    >
       <DialogTrigger asChild>
         <Button disabled={activeGroups.length === 0}>
           <Plus />
@@ -175,8 +189,12 @@ export function CreateCategoryDialog({
                           (!form.getValues("recurrence_interval") ||
                             !form.getValues("recurrence_unit"))
                         ) {
-                          form.setValue("recurrence_interval", 1)
-                          form.setValue("recurrence_unit", "month")
+                          form.setValue("recurrence_interval", 1, {
+                            shouldDirty: true,
+                          })
+                          form.setValue("recurrence_unit", "month", {
+                            shouldDirty: true,
+                          })
                         }
                       }}
                       value={field.value}
@@ -217,17 +235,33 @@ export function CreateCategoryDialog({
                   control={form.control}
                   onPresetChange={(preset) => {
                     if (preset === "monthly") {
-                      form.setValue("recurrence_interval", 1)
-                      form.setValue("recurrence_unit", "month")
+                      form.setValue("recurrence_interval", 1, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "month", {
+                        shouldDirty: true,
+                      })
                     } else if (preset === "every-two-months") {
-                      form.setValue("recurrence_interval", 2)
-                      form.setValue("recurrence_unit", "month")
+                      form.setValue("recurrence_interval", 2, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "month", {
+                        shouldDirty: true,
+                      })
                     } else if (preset === "yearly") {
-                      form.setValue("recurrence_interval", 1)
-                      form.setValue("recurrence_unit", "year")
+                      form.setValue("recurrence_interval", 1, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "year", {
+                        shouldDirty: true,
+                      })
                     } else {
-                      form.setValue("recurrence_interval", 3)
-                      form.setValue("recurrence_unit", "month")
+                      form.setValue("recurrence_interval", 3, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "month", {
+                        shouldDirty: true,
+                      })
                     }
                   }}
                 />
@@ -334,6 +368,7 @@ export function CreateCategoryDialog({
           </CategoryFormLayout>
         </FormDialog>
       </Form>
+      {confirmation}
     </Dialog>
   )
 }

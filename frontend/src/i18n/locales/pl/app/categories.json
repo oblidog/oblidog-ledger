@@ -134,6 +134,7 @@
   "hybrid": "Hybrydowy",
   "category_updated": "Kategoria została zaktualizowana",
   "more_actions_for": "Więcej akcji dla {{value1}}",
+  "edit_conflict": "Kategoria zmieniła się podczas edycji. Skopiuj swoje zmiany, a następnie zamknij i ponownie otwórz formularz, aby wczytać aktualne ustawienia.",
   "edit_category": "Edytuj kategorię",
   "update_the_category_and_its_obligation_configuration": "Zmień kategorię i ustawienia jej zobowiązań.",
   "save_changes": "Zapisz zmiany",
