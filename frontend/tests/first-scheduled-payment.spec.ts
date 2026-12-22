@@ -508,14 +508,10 @@ for (const demoWrites of [true, false]) {
         name: `More actions for ${category.name}`,
       })
       await expect(menu).toBeInViewport({ ratio: 1 })
-      await expect
-        .poll(() =>
-          menu.evaluate(
-            (element) =>
-              element.closest('[data-slot="table-container"]')?.scrollLeft,
-          ),
-        )
-        .toBe(0)
+      await expect(page.getByRole("table")).toHaveCount(0)
+      await expect(
+        page.getByRole("list", { name: "Categories", exact: true }),
+      ).toContainText(category.name)
     }
     await viewCategoryObligations(page)
     await expect(page).toHaveURL(/setupPreview=true/)

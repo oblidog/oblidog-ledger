@@ -1,5 +1,8 @@
+import type { TFunction } from "i18next"
 import type { CategoryPublic } from "@/client"
 import type { CategoryWithCounterparty } from "@/features/counterparties/api"
+
+export type CategoryRow = CategoryPublic & { groupName: string }
 
 export function categoryCounterparty(category: CategoryPublic) {
   return (
@@ -30,6 +33,20 @@ export function firstScheduledPeriod(category: CategoryPublic) {
   }
   const [year, month] = category.first_due_date.split("-").map(Number)
   return { year, month }
+}
+
+export function categoryRecurrenceLabel(
+  category: CategoryPublic,
+  t: TFunction<["common", "app"]>,
+) {
+  return firstScheduledPeriod(category)
+    ? t(
+        category.recurrence_unit === "year"
+          ? "app:messages.years"
+          : "app:messages.months",
+        { count: category.recurrence_interval ?? 0 },
+      )
+    : t("app:categories.none")
 }
 
 export function firstScheduledPaymentSearch(
