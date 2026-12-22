@@ -168,7 +168,7 @@ function DemoNextStep({
         setHidden(!hidden)
       }}
     >
-      {t(hidden ? "onboarding.show" : "onboarding.hide")}
+      {t(hidden ? "onboarding.demo_show_guide" : "onboarding.demo_hide_guide")}
     </Button>
   )
   if (hidden) return <div className="flex justify-end">{toggle}</div>
@@ -185,7 +185,7 @@ function DemoNextStep({
             params={{ ledgerId }}
             search={{ setupPreview: true }}
           >
-            {t("onboarding.open_categories")}
+            {t("onboarding.demo_start_preview")}
           </Link>
         </Button>
       }

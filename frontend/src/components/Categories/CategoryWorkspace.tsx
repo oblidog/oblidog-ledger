@@ -7,6 +7,7 @@ import {
   type DataTableFeatures,
 } from "@/components/Common/DataTable"
 import { PageHeader } from "@/components/Common/PageHeader"
+import { DemoPaymentPreviewBanner } from "@/components/Onboarding/DemoPaymentPreviewBanner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -291,6 +292,9 @@ export function CategoryWorkspace({
           )
         }
       />
+      {demoPreview && (
+        <DemoPaymentPreviewBanner ledgerId={ledgerId} step="categories" />
+      )}
       {firstStep && (
         <div className="space-y-3 rounded-lg border border-dashed p-4">
           <h2 className="font-semibold">

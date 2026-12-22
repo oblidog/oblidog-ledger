@@ -499,7 +499,7 @@ for (const demoWrites of [true, false]) {
     const guide = page.getByRole("region", {
       name: "See how recurring payments work",
     })
-    await guide.getByRole("link", { name: "Open categories" }).click()
+    await guide.getByRole("link", { name: "Start payment preview" }).click()
     await expect(
       page.getByRole("button", { name: "New category" }),
     ).toHaveCount(0)
@@ -507,6 +507,7 @@ for (const demoWrites of [true, false]) {
       const menu = page.getByRole("button", {
         name: `More actions for ${category.name}`,
       })
+      await menu.scrollIntoViewIfNeeded()
       await expect(menu).toBeInViewport({ ratio: 1 })
       await expect(page.getByRole("table")).toHaveCount(0)
       await expect(
@@ -515,6 +516,12 @@ for (const demoWrites of [true, false]) {
     }
     await viewCategoryObligations(page)
     await expect(page).toHaveURL(/setupPreview=true/)
+    const preview = page.getByRole("region", {
+      name: "Recurring payment preview",
+    })
+    await expect(
+      preview.getByRole("link", { name: "Exit preview" }),
+    ).toBeVisible()
     await openSavedPayment(page)
     const dialog = page.getByRole("dialog")
     await expect(
@@ -528,6 +535,42 @@ for (const demoWrites of [true, false]) {
   })
 }
 
+test("can hide the demo guide, restart it, and exit to the regular category menu", async ({
+  page,
+}) => {
+  await mockWorkspace(page, { demoWrites: true, firstExists: true })
+  await page.goto("/")
+  const guide = page.getByRole("region", {
+    name: "See how recurring payments work",
+  })
+  await guide.getByRole("button", { name: "Hide demo guide" }).click()
+  await page.reload()
+  await expect(guide).toHaveCount(0)
+  await page.getByRole("button", { name: "Show demo guide" }).click()
+  await guide.getByRole("link", { name: "Start payment preview" }).click()
+
+  const preview = page.getByRole("region", {
+    name: "Recurring payment preview",
+  })
+  await expect(preview.getByText("This preview is read-only.")).toBeVisible()
+  await preview.getByRole("link", { name: "Exit preview" }).click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === `${ledgerPath}/categories` &&
+      !url.searchParams.has("setupPreview"),
+  )
+  await expect(preview).toHaveCount(0)
+  await page
+    .getByRole("button", { name: `More actions for ${category.name}` })
+    .click()
+  await expect(
+    page.getByRole("menuitem", { name: "View amount history" }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole("menuitem", { name: "Edit category" }),
+  ).toBeVisible()
+})
+
 test("demo guide keeps a missing hybrid payment read-only when demo writes are enabled", async ({
   page,
 }) => {
@@ -536,7 +579,7 @@ test("demo guide keeps a missing hybrid payment read-only when demo writes are e
   const guide = page.getByRole("region", {
     name: "See how recurring payments work",
   })
-  await guide.getByRole("link", { name: "Open categories" }).click()
+  await guide.getByRole("link", { name: "Start payment preview" }).click()
   await page
     .getByRole("button", { name: `More actions for ${category.name}` })
     .click()

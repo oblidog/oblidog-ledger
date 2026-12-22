@@ -9,6 +9,7 @@ import {
 } from "@/components/ActiveFilterBadges"
 import { firstScheduledPeriod } from "@/components/Categories/categoryPresentation"
 import { PageHeader } from "@/components/Common/PageHeader"
+import { DemoPaymentPreviewBanner } from "@/components/Onboarding/DemoPaymentPreviewBanner"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { useIsMobile } from "@/hooks/useMobile"
@@ -278,6 +279,9 @@ export function ObligationWorkspace({
         }
       />
       <div className="mt-6 space-y-4">
+        {demoPreview && (
+          <DemoPaymentPreviewBanner ledgerId={ledgerId} step="obligations" />
+        )}
         {canEdit &&
           categories.isSuccess &&
           !categories.data.data.some((category) => category.is_active) && (
