@@ -145,9 +145,16 @@ function DemoPaymentExample({ ledgerId }: { ledgerId: string }) {
     categoryCode: "",
     lifecycle: "",
   })
-  const payment = obligations.data?.data.find(
+  const available = obligations.data?.data.filter(
     (obligation) => obligation.lifecycle !== "canceled",
   )
+  const payment =
+    available?.find(
+      (obligation) =>
+        obligation.current_amount !== null &&
+        (obligation.amount_state === "confirmed" ||
+          obligation.amount_state === "overridden"),
+    ) ?? available?.[0]
 
   if (obligations.isError || !payment) return null
 

@@ -51,6 +51,7 @@ async function mockWorkspace(
   {
     empty = false,
     firstExists = false,
+    initialObligation = obligation,
     racesWithScheduler = false,
     automatic = false,
     firstDueDate = category.first_due_date,
@@ -67,7 +68,7 @@ async function mockWorkspace(
   let categories = !empty
   let guideEnabled = true
   let exists = firstExists
-  let savedObligation: ObligationPublic = obligation
+  let savedObligation = initialObligation
   const savedCategory = {
     ...category,
     data_source_policy: manual
@@ -478,7 +479,26 @@ for (const demoWrites of [true, false]) {
     page,
   }) => {
     if (demoWrites) await page.setViewportSize({ width: 390, height: 844 })
-    await mockWorkspace(page, { firstExists: true, demoWrites })
+    await mockWorkspace(page, {
+      firstExists: true,
+      demoWrites,
+      initialObligation: {
+        ...obligation,
+        current_amount: "89.99",
+        amount_state: "confirmed",
+        amount_source: "manual",
+      },
+      otherPayments: [
+        {
+          ...obligation,
+          id: "planned-payment",
+          key: "INET-2026-12",
+          period: { year: 2026, month: 12 },
+          current_amount: "99.99",
+          amount_state: "estimated",
+        },
+      ],
+    })
     const writes: string[] = []
     page.on("request", (request) => {
       const path = new URL(request.url()).pathname
@@ -534,11 +554,15 @@ test("omits the demo sample link when no payment is saved", async ({
   page,
 }) => {
   await mockWorkspace(page, { demoWrites: true })
-  const sample = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname.endsWith(`${ledgerPath}/obligations`) &&
-      !new URL(response.url()).search,
-  )
+  const sample = page.waitForResponse((response) => {
+    const { pathname, searchParams } = new URL(response.url())
+    return (
+      pathname.replace(/\/$/, "").endsWith(`${ledgerPath}/obligations`) &&
+      !searchParams.has("year") &&
+      !searchParams.has("month") &&
+      !searchParams.has("due_from")
+    )
+  })
   await page.goto("/")
   await sample
   await expect(
