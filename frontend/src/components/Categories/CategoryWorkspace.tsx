@@ -40,11 +40,9 @@ const FILTER_ALL = "all"
 export function CategoryWorkspace({
   ledgerId,
   canEdit,
-  demoPreview,
 }: {
   ledgerId: string
   canEdit: boolean
-  demoPreview: boolean
 }) {
   const { t } = useTranslation(["common", "app"])
   const isMobile = useIsMobile()
@@ -161,12 +159,11 @@ export function CategoryWorkspace({
         category={category}
         groups={groups}
         canEdit={canEdit}
-        demoPreview={demoPreview}
         onArchive={archiveCategory}
         onRestore={restoreCategory}
       />
     ),
-    [archiveCategory, canEdit, demoPreview, groups, ledgerId, restoreCategory],
+    [archiveCategory, canEdit, groups, ledgerId, restoreCategory],
   )
 
   const columns = useMemo<ColumnDef<DataTableFeatures, CategoryRow>[]>(

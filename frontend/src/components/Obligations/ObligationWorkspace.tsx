@@ -44,12 +44,10 @@ import { useObligationFilters } from "./useObligationFilters"
 export function ObligationWorkspace({
   ledgerId,
   canEdit,
-  demoPreview,
   defaultLifecycle = "unpaid",
 }: {
   ledgerId: string
   canEdit: boolean
-  demoPreview: boolean
   defaultLifecycle?: LifecycleFilter
 }) {
   useTranslation()
@@ -81,7 +79,7 @@ export function ObligationWorkspace({
   const firstObligation = useFirstScheduledObligation(
     ledgerId,
     firstKey,
-    demoPreview || firstPaymentCategory?.data_source_policy === "automatic"
+    firstPaymentCategory?.data_source_policy === "automatic"
       ? firstPaymentCategory?.code
       : undefined,
   )
@@ -98,8 +96,6 @@ export function ObligationWorkspace({
     !checkingFirstPayment &&
     !firstObligation.isError &&
     !categories.isError
-  const previewWithoutPayment =
-    demoPreview && !firstObligation.isError && !categories.isError
   const firstPaymentDetails =
     !checkingFirstPayment && !categories.isError && !firstObligation.isError
       ? firstObligation.data?.key
@@ -214,24 +210,6 @@ export function ObligationWorkspace({
       })) ?? [])
     : []
 
-  const emptyCategoryPreview =
-    demoPreview &&
-    !firstPaymentCode &&
-    !!categoryCode &&
-    periods.length === 0 &&
-    !lifecycle
-  const previewCategoriesLink = (
-    <Button asChild variant="outline" size="sm">
-      <Link
-        to="/ledgers/$ledgerId/categories"
-        params={{ ledgerId }}
-        search={{ setupPreview: true }}
-      >
-        {i18n.t("app:onboarding.open_categories")}
-      </Link>
-    </Button>
-  )
-
   return (
     <section ref={workspace} tabIndex={-1} className="min-w-0">
       <PageHeader
@@ -303,18 +281,13 @@ export function ObligationWorkspace({
                   ? "app:obligations.checking_first_payment"
                   : firstObligation.isError || categories.isError
                     ? "app:obligations.could_not_check_first_payment"
-                    : previewWithoutPayment
-                      ? "app:onboarding.demo_payment_unavailable"
-                      : firstPaymentCategory?.data_source_policy ===
-                            "automatic" && firstPeriod
-                        ? "app:obligations.first_automatic_payment_pending"
-                        : "app:obligations.first_payment_unavailable",
+                    : firstPaymentCategory?.data_source_policy ===
+                          "automatic" && firstPeriod
+                      ? "app:obligations.first_automatic_payment_pending"
+                      : "app:obligations.first_payment_unavailable",
               )}
             </p>
-            {!checkingFirstPayment &&
-              previewWithoutPayment &&
-              previewCategoriesLink}
-            {!checkingFirstPayment && !previewWithoutPayment && (
+            {!checkingFirstPayment && (
               <Button
                 variant="outline"
                 size="sm"
@@ -402,19 +375,9 @@ export function ObligationWorkspace({
           </div>
         ) : null}
         {!obligations.isError && visibleObligations?.length === 0 ? (
-          emptyCategoryPreview ? (
-            <div
-              className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
-              role="status"
-            >
-              <p>{i18n.t("app:onboarding.demo_payment_unavailable")}</p>
-              {previewCategoriesLink}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {i18n.t("app:obligations.no_obligations_match_these_filters")}
-            </p>
-          )
+          <p className="text-sm text-muted-foreground">
+            {i18n.t("app:obligations.no_obligations_match_these_filters")}
+          </p>
         ) : null}
         {items.length > 0 &&
           (isMobile ? (

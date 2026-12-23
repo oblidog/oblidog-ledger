@@ -24,7 +24,6 @@ export function CategoryActions({
   category,
   groups,
   canEdit,
-  demoPreview,
   onArchive,
   onRestore,
 }: {
@@ -32,7 +31,6 @@ export function CategoryActions({
   category: CategoryPublic
   groups: { id: string; name: string; is_active: boolean }[]
   canEdit: boolean
-  demoPreview: boolean
   onArchive: (categoryId: string) => void
   onRestore: (categoryId: string) => void
 }) {
@@ -51,7 +49,7 @@ export function CategoryActions({
 
   return (
     <div className="flex justify-end gap-1">
-      {!demoPreview && category.has_data_schema && (
+      {category.has_data_schema && (
         <CategoryCustomDataDialog ledgerId={ledgerId} category={category} />
       )}
       <DropdownMenu>
@@ -85,27 +83,22 @@ export function CategoryActions({
                 category: category.code,
                 period: "all",
                 lifecycle: "",
-                ...(demoPreview ? { setupPreview: true } : {}),
               }}
             >
               {i18n.t("app:analytics.view_obligations")}
             </Link>
           </DropdownMenuItem>
-          {!demoPreview && (
-            <>
-              <DropdownMenuItem onSelect={() => setDialog("history")}>
-                {i18n.t("app:categories.view_amount_history")}
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link
-                  to="/ledgers/$ledgerId/categories/$categoryId/custom-fields"
-                  params={{ ledgerId, categoryId: category.id }}
-                >
-                  {i18n.t("app:categories.manage_custom_fields")}
-                </Link>
-              </DropdownMenuItem>
-            </>
-          )}
+          <DropdownMenuItem onSelect={() => setDialog("history")}>
+            {i18n.t("app:categories.view_amount_history")}
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link
+              to="/ledgers/$ledgerId/categories/$categoryId/custom-fields"
+              params={{ ledgerId, categoryId: category.id }}
+            >
+              {i18n.t("app:categories.manage_custom_fields")}
+            </Link>
+          </DropdownMenuItem>
           {canEdit && (
             <>
               <DropdownMenuItem onSelect={() => setDialog("edit")}>

@@ -474,20 +474,14 @@ test("omits the guide for an already configured ledger", async ({ page }) => {
 })
 
 for (const demoWrites of [true, false]) {
-  test(`dashboard demo guide opens a saved payment with writes ${demoWrites ? "enabled" : "disabled"}`, async ({
+  test(`demo opens the sample payment directly with writes ${demoWrites ? "enabled" : "disabled"}`, async ({
     page,
   }) => {
     if (demoWrites) await page.setViewportSize({ width: 390, height: 844 })
-    await mockWorkspace(page, {
-      automatic: true,
-      firstExists: true,
-      demoWrites,
-    })
+    await mockWorkspace(page, { firstExists: true, demoWrites })
     const writes: string[] = []
-    const wizardRequests: string[] = []
     page.on("request", (request) => {
       const path = new URL(request.url()).pathname
-      if (path.includes("/api/v1/onboarding")) wizardRequests.push(path)
       if (
         path.includes("/api/v1/") &&
         !["GET", "OPTIONS"].includes(request.method())
@@ -496,77 +490,83 @@ for (const demoWrites of [true, false]) {
       }
     })
     await page.goto("/")
-    const guide = page.getByRole("region", {
-      name: "See how recurring payments work",
-    })
-    await guide.getByRole("link", { name: "Open categories" }).click()
-    await expect(
-      page.getByRole("button", { name: "New category" }),
-    ).toHaveCount(0)
-    if (demoWrites) {
-      const menu = page.getByRole("button", {
-        name: `More actions for ${category.name}`,
-      })
-      await expect(menu).toBeInViewport({ ratio: 1 })
-      await expect(page.getByRole("table")).toHaveCount(0)
-      await expect(
-        page.getByRole("list", { name: "Categories", exact: true }),
-      ).toContainText(category.name)
-    }
-    await viewCategoryObligations(page)
-    await expect(page).toHaveURL(/setupPreview=true/)
-    await openSavedPayment(page)
+    await page.getByRole("link", { name: "View a sample payment" }).click()
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === ledgerPath &&
+        url.searchParams.get("obligation") === obligation.key &&
+        !url.searchParams.has("setupPreview") &&
+        !url.searchParams.has("firstPayment"),
+    )
     const dialog = page.getByRole("dialog")
     await expect(
       dialog.getByRole("heading", { name: category.name }),
     ).toBeVisible()
     await expect(
       dialog.getByRole("button", { name: "Edit", exact: true }),
-    ).toHaveCount(0)
-    expect(wizardRequests).toEqual([])
+    ).toHaveCount(demoWrites ? 1 : 0)
+
+    for (const search of ["", "?setupPreview=true&q=INET"]) {
+      await page.goto(`${ledgerPath}/categories${search}`)
+      await expect(page).not.toHaveURL(/setupPreview/)
+      if (search) await expect(page).toHaveURL(/q=INET/)
+      const menu = page.getByRole("button", {
+        name: `More actions for ${category.name}`,
+      })
+      await menu.scrollIntoViewIfNeeded()
+      await expect(menu).toBeInViewport({ ratio: 1 })
+      await menu.click()
+      await expect(
+        page.getByRole("menuitem", { name: "View amount history" }),
+      ).toBeVisible()
+      await expect(
+        page.getByRole("menuitem", { name: "Edit category" }),
+      ).toHaveCount(demoWrites ? 1 : 0)
+    }
+    await page.getByRole("menuitem", { name: "View obligations" }).click()
+    await expect(page).toHaveURL(/category=INET/)
+    await expect(page).not.toHaveURL(/setupPreview/)
     expect(writes).toEqual([])
   })
 }
 
-test("demo guide keeps a missing hybrid payment read-only when demo writes are enabled", async ({
+test("omits the demo sample link when no payment is saved", async ({
+  page,
+}) => {
+  await mockWorkspace(page, { demoWrites: true })
+  const sample = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.endsWith(`${ledgerPath}/obligations`) &&
+      !new URL(response.url()).search,
+  )
+  await page.goto("/")
+  await sample
+  await expect(
+    page.getByRole("link", { name: "View a sample payment" }),
+  ).toHaveCount(0)
+})
+
+test("legacy demo payment links open the normal list without starting payment creation", async ({
   page,
 }) => {
   const submissions = await mockWorkspace(page, { demoWrites: true })
-  await page.goto("/")
-  const guide = page.getByRole("region", {
-    name: "See how recurring payments work",
-  })
-  await guide.getByRole("link", { name: "Open categories" }).click()
-  await page
-    .getByRole("button", { name: `More actions for ${category.name}` })
-    .click()
-  await expect(
-    page.getByRole("menuitem", { name: "Edit category" }),
-  ).toHaveCount(0)
-  await page.keyboard.press("Escape")
-  await viewCategoryObligations(page)
-  await expect(page).toHaveURL(/setupPreview=true/)
-  await expect(page.getByRole("dialog")).toHaveCount(0)
-  await expect(
-    page.getByRole("button", { name: "New obligation" }),
-  ).toHaveCount(0)
-
-  await expect(
-    page.getByText(/This category has no saved payment to preview/),
-  ).toBeVisible()
-  await page.getByRole("link", { name: "Open categories", exact: true }).click()
+  const paymentSearch = "year=2026&month=11&category=INET&firstPayment=INET"
+  await page.goto(`${ledgerPath}?${paymentSearch}&setupPreview=true`)
   await expect(page).toHaveURL(
     (url) =>
-      url.pathname === `${ledgerPath}/categories` &&
-      url.searchParams.get("setupPreview") === "true",
+      url.pathname === ledgerPath &&
+      url.searchParams.get("category") === category.code &&
+      url.searchParams.get("year") === "2026" &&
+      url.searchParams.get("month") === "11" &&
+      !url.searchParams.has("setupPreview") &&
+      !url.searchParams.has("firstPayment"),
   )
-  await expect(page.getByRole("button", { name: "New category" })).toHaveCount(
-    0,
-  )
+  await expect(
+    page.getByRole("button", { name: "New obligation" }),
+  ).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 
-  await page.goto(
-    `${ledgerPath}?year=2026&month=11&category=INET&firstPayment=INET`,
-  )
+  await page.goto(`${ledgerPath}?${paymentSearch}`)
   await expect(
     page
       .getByRole("dialog")
