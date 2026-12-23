@@ -492,13 +492,13 @@ test("shows the first automatic billing period without starting a creation form"
   await page.goto("/")
   const guide = page.getByRole("region", { name: "Add your first bill" })
   await expect(
-    guide.getByText(/when November 2026 is the current or next billing month/),
+    guide.getByText(/The first scheduled billing month is November 2026/),
   ).toBeVisible()
   await guide
     .getByRole("link", { name: `First payment for ${category.name}` })
     .click()
   await expect(
-    page.getByText(/when November 2026 is the current or next billing month/),
+    page.getByText(/The first scheduled billing month is November 2026/),
   ).toBeVisible()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   expect(submissions).toHaveLength(0)

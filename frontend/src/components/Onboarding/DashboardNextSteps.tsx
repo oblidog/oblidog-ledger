@@ -189,9 +189,9 @@ function WorkspaceNextStep({ ledger }: { ledger: LedgerPublic }) {
     retry: false,
   })
 
-  if (!canEdit || !setup.isFetchedAfterMount || setup.isFetching) return null
+  if (!canEdit || !setup.isFetchedAfterMount) return null
 
-  if (setup.isError) {
+  if (!setup.data && setup.isError) {
     return (
       <GuideCard
         title={t("onboarding.title")}
@@ -226,14 +226,7 @@ function FirstBillStep({ ledgerId }: { ledgerId: string }) {
     queryFn: () => CategoriesService.readCategoryGroups({ ledgerId }),
   })
 
-  if (
-    !categories.data ||
-    !groups.data ||
-    categories.isError ||
-    groups.isError
-  ) {
-    return null
-  }
+  if (!categories.data || !groups.data) return null
 
   const active = categories.data.data.filter((category) => category.is_active)
   const scheduled = active.filter((category) => firstScheduledPeriod(category))

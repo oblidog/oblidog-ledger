@@ -156,7 +156,7 @@
   "first_category_help": "Start by setting up a category for the bill you want to track.",
   "checking_first_payment": "Checking for the first scheduled payment…",
   "could_not_check_first_payment": "Could not check whether the first payment already exists.",
-  "first_automatic_payment_pending": "The scheduler creates this payment when {{period}} is the current or next billing month.",
+  "first_automatic_payment_pending": "The first scheduled billing month is {{period}}. The scheduler generates payments for the current and next billing month.",
   "first_payment_unavailable": "The first payment cannot be opened. Check the category’s schedule or your access to the ledger.",
   "payment_execution": "Payment execution",
   "payment_execution_manual": "Manual payment",

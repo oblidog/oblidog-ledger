@@ -3,7 +3,7 @@
   "ledger_help": "Create a ledger for related bills, such as household expenses.",
   "category_help": "Create a category for a bill you want to track, such as home internet.",
   "payment_help": "Open the first payment to fill in the details or see what is already saved.",
-  "automatic_help": "The scheduler creates this payment when {{period}} is the current or next billing month. Open the first payment to check whether it is ready.",
+  "automatic_help": "The first scheduled billing month is {{period}}. The scheduler generates payments for the current and next billing month. Open the first payment to check whether it is ready.",
   "demo_open_example": "View a sample payment",
   "load_error": "Could not check the next step for this ledger.",
   "first_ledger": "Create your first ledger",

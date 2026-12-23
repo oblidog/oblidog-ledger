@@ -156,7 +156,7 @@
   "first_category_help": "Zacznij od utworzenia kategorii dla rachunku, który chcesz śledzić.",
   "checking_first_payment": "Sprawdzanie pierwszej zaplanowanej płatności…",
   "could_not_check_first_payment": "Nie udało się sprawdzić, czy pierwsza płatność już istnieje.",
-  "first_automatic_payment_pending": "Harmonogram utworzy płatność, gdy {{period}} będzie bieżącym lub następnym miesiącem rozliczeniowym.",
+  "first_automatic_payment_pending": "Pierwszy okres harmonogramu to {{period}}. Harmonogram tworzy płatności dla bieżącego i następnego miesiąca rozliczeniowego.",
   "first_payment_unavailable": "Nie można otworzyć pierwszej płatności. Sprawdź harmonogram kategorii lub uprawnienia do ledgera.",
   "payment_execution": "Realizacja płatności",
   "payment_execution_manual": "Płatność ręczna",

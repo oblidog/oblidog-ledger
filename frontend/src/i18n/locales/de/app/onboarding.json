@@ -3,7 +3,7 @@
   "ledger_help": "Erstelle einen Arbeitsbereich für zusammengehörige Rechnungen, etwa Haushaltsausgaben.",
   "category_help": "Erstelle eine Kategorie für eine Rechnung, die du verfolgen möchtest, etwa deinen Internetanschluss.",
   "payment_help": "Öffne die erste Zahlung, um Angaben zu ergänzen oder die gespeicherten Details anzusehen.",
-  "automatic_help": "Der Zahlungsplan erstellt die Zahlung, wenn {{period}} der aktuelle oder nächste Abrechnungsmonat ist. Öffne die erste Zahlung, um zu prüfen, ob sie bereits vorliegt.",
+  "automatic_help": "Der erste geplante Abrechnungsmonat ist {{period}}. Der Zahlungsplan erstellt Zahlungen für den aktuellen und nächsten Abrechnungsmonat. Öffne die erste Zahlung, um zu prüfen, ob sie bereits vorliegt.",
   "demo_open_example": "Beispielzahlung ansehen",
   "load_error": "Der nächste Schritt für diesen Arbeitsbereich konnte nicht ermittelt werden.",
   "first_ledger": "Ersten Arbeitsbereich erstellen",

@@ -3,7 +3,7 @@
   "ledger_help": "Utwórz rejestr dla powiązanych rachunków, na przykład wydatków domowych.",
   "category_help": "Utwórz kategorię dla rachunku, który chcesz śledzić, na przykład za internet.",
   "payment_help": "Otwórz pierwszą płatność, aby uzupełnić dane lub zobaczyć, co już zapisano.",
-  "automatic_help": "Harmonogram utworzy płatność, gdy {{period}} będzie bieżącym lub następnym miesiącem rozliczeniowym. Otwórz pierwszą płatność, aby sprawdzić, czy już jest.",
+  "automatic_help": "Pierwszy okres harmonogramu to {{period}}. Harmonogram tworzy płatności dla bieżącego i następnego miesiąca rozliczeniowego. Otwórz pierwszą płatność, aby sprawdzić, czy już jest.",
   "demo_open_example": "Zobacz przykładową płatność",
   "load_error": "Nie udało się sprawdzić następnego kroku dla tego ledgera.",
   "first_ledger": "Utwórz pierwszy ledger",

@@ -156,7 +156,7 @@
   "first_category_help": "Lege zuerst eine Kategorie für die Rechnung an, die du verfolgen möchtest.",
   "checking_first_payment": "Erste geplante Zahlung wird geprüft…",
   "could_not_check_first_payment": "Es konnte nicht geprüft werden, ob die erste Zahlung bereits existiert.",
-  "first_automatic_payment_pending": "Der Zahlungsplan erstellt die Zahlung, wenn {{period}} der aktuelle oder nächste Abrechnungsmonat ist.",
+  "first_automatic_payment_pending": "Der erste geplante Abrechnungsmonat ist {{period}}. Der Zahlungsplan erstellt Zahlungen für den aktuellen und nächsten Abrechnungsmonat.",
   "first_payment_unavailable": "Die erste Zahlung kann nicht geöffnet werden. Prüfe den Zahlungsplan der Kategorie oder deinen Zugriff auf den Arbeitsbereich.",
   "payment_execution": "Zahlungsausführung",
   "payment_execution_manual": "Manuelle Zahlung",

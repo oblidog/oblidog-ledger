@@ -44,13 +44,8 @@ from app.use_cases.exceptions import (
 
 
 def read_dashboard_setup(session: Session, ledger_id: uuid.UUID) -> DashboardSetup:
-    has_obligations = bool(
-        session.scalar(
-            select(
-                select(Obligation.id).where(Obligation.ledger_id == ledger_id).exists()
-            )
-        )
-    )
+    ledger_obligations = select(Obligation.id).where(Obligation.ledger_id == ledger_id)
+    has_obligations = bool(session.scalar(select(ledger_obligations.exists())))
     # Match occurs_in_period without loading obligation history into Python.
     months_since_start = (
         (Obligation.period_year - extract("year", Category.first_due_date)) * 12
