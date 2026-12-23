@@ -18,7 +18,7 @@ const category = {
   currency: "PLN",
   is_active: true,
 } satisfies Partial<CategoryPublic>
-const obligation = {
+const obligation: ObligationPublic = {
   id: "first-obligation",
   ledger_id: ledgerId,
   counterparty_id: null,
@@ -44,7 +44,7 @@ const obligation = {
   due_date_source: "automatic",
   due_date_state: "estimated",
   effective_value_source: "automatic",
-} satisfies ObligationPublic
+}
 
 async function mockWorkspace(
   page: Page,
