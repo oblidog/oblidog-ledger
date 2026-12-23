@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { type LedgerPublic, OnboardingService } from "@/client"
 import { firstScheduledPaymentSearch } from "@/components/Categories/categoryPresentation"
 import AddLedger from "@/components/Ledgers/AddLedger"
+import { useObligationList } from "@/components/Obligations/obligationQueries"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -96,16 +97,7 @@ export function DashboardNextSteps({ ledger }: { ledger: LedgerPublic }) {
   const { data: config } = usePublicAppConfig()
   if (!user || !config) return null
 
-  if (config.is_demo) {
-    const storageKey = `oblidog:onboarding:hidden:${user.id}:${ledger.id}`
-    return (
-      <DemoNextStep
-        key={storageKey}
-        storageKey={storageKey}
-        ledgerId={ledger.id}
-      />
-    )
-  }
+  if (config.is_demo) return <DemoPaymentExample ledgerId={ledger.id} />
 
   if (user.onboarding_guide_enabled === false) return null
 
@@ -146,50 +138,41 @@ function GuideCard({
   )
 }
 
-function DemoNextStep({
-  storageKey,
-  ledgerId,
-}: {
-  storageKey: string
-  ledgerId: string
-}) {
+function DemoPaymentExample({ ledgerId }: { ledgerId: string }) {
   const { t } = useTranslation("app")
-  const [hidden, setHidden] = useState(
-    () => localStorage.getItem(storageKey) === "1",
+  const obligations = useObligationList(ledgerId, {
+    periods: [],
+    categoryCode: "",
+    lifecycle: "",
+  })
+  const available = obligations.data?.data.filter(
+    (obligation) => obligation.lifecycle !== "canceled",
   )
-  const toggle = (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="min-h-11"
-      onClick={() => {
-        if (hidden) localStorage.removeItem(storageKey)
-        else localStorage.setItem(storageKey, "1")
-        setHidden(!hidden)
-      }}
-    >
-      {t(hidden ? "onboarding.show" : "onboarding.hide")}
-    </Button>
-  )
-  if (hidden) return <div className="flex justify-end">{toggle}</div>
+  const payment =
+    available?.find(
+      (obligation) =>
+        obligation.current_amount !== null &&
+        (obligation.amount_state === "confirmed" ||
+          obligation.amount_state === "overridden"),
+    ) ?? available?.[0]
+
+  if (obligations.isError || !payment) return null
 
   return (
-    <GuideCard
-      title={t("onboarding.demo_title")}
-      description={t("onboarding.demo_help")}
-      controls={toggle}
-      action={
-        <Button asChild variant="outline">
-          <Link
-            to="/ledgers/$ledgerId/categories"
-            params={{ ledgerId }}
-            search={{ setupPreview: true }}
-          >
-            {t("onboarding.open_categories")}
-          </Link>
-        </Button>
-      }
-    />
+    <Button asChild variant="outline">
+      <Link
+        to="/ledgers/$ledgerId"
+        params={{ ledgerId }}
+        search={{
+          year: payment.period.year,
+          month: payment.period.month,
+          lifecycle: "",
+          obligation: payment.key,
+        }}
+      >
+        {t("onboarding.demo_open_example")}
+      </Link>
+    </Button>
   )
 }
 
