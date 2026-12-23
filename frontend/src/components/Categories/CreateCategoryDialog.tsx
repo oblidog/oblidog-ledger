@@ -58,10 +58,16 @@ export function CreateCategoryDialog({
   ledgerId,
   groups,
   onCreated,
+  triggerLabel,
+  initialGroupId = "",
+  defaultOpen = false,
 }: {
   ledgerId: string
   groups: { id: string; name: string; is_active: boolean }[]
   onCreated?: (category: CategoryPublic) => void
+  triggerLabel?: string
+  initialGroupId?: string
+  defaultOpen?: boolean
 }) {
   useTranslation()
 
@@ -69,7 +75,7 @@ export function CreateCategoryDialog({
     queryKey: ["ledger", ledgerId],
     queryFn: () => LedgersService.readLedger({ ledgerId }),
   })
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [counterparty, setCounterparty] = useState<CounterpartySummary | null>(
     null,
   )
@@ -79,7 +85,7 @@ export function CreateCategoryDialog({
   const form = useForm<CategoryFormData>({
     resolver: zodResolver(categorySchema),
     defaultValues: {
-      category_group_id: "",
+      category_group_id: initialGroupId,
       name: "",
       description: "",
       code: "",
@@ -145,7 +151,7 @@ export function CreateCategoryDialog({
       <DialogTrigger asChild>
         <Button disabled={activeGroups.length === 0}>
           <Plus />
-          {i18n.t("app:categories.new_category")}
+          {triggerLabel ?? i18n.t("app:categories.new_category")}
         </Button>
       </DialogTrigger>
       <Form {...form}>

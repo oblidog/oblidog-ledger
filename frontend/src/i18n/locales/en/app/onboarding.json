@@ -1,14 +1,9 @@
 {
-  "title": "Add your first recurring payment",
-  "ledger_help": "A ledger groups related payments, such as your household bills. After you create one, the guide will help you add your first recurring bill.",
-  "category_help": "Open Categories and set a schedule for a bill such as internet. Create a group first if the ledger has none.",
-  "payment_help": "Open the first scheduled payment and enter the details you already know.",
-  "automatic_help": "Open the first scheduled payment when it is available. The schedule creates it automatically.",
-  "open_first_payment": "Open first payment",
-  "open_categories": "Open categories",
-  "completed": "Your recurring payment is set up",
-  "integration_optional": "You can keep entering payments yourself or connect an integration to fill in bill details.",
-  "integrations": "Explore integrations",
+  "title": "Add your first bill",
+  "ledger_help": "Create a ledger for related bills, such as household expenses.",
+  "category_help": "Create a category for a bill you want to track, such as home internet.",
+  "payment_help": "Open the first payment to fill in the details or see what is already saved.",
+  "automatic_help": "The scheduler creates this payment when {{period}} is the current or next billing month. Open the first payment to check whether it is ready.",
   "demo_open_example": "View a sample payment",
   "load_error": "Could not check the next step for this ledger.",
   "first_ledger": "Create your first ledger",
@@ -16,5 +11,7 @@
   "disable": "Turn off setup guide",
   "preference": "Setup guide",
   "preference_help": "Show guidance for setting up recurring payments on the Dashboard.",
-  "close": "Close"
+  "group_help": "Create a group for related bills first. Then you can add your bill category.",
+  "schedule_help": "Set a first due date and recurrence for {{name}}.",
+  "manual_payment_help": "Open Obligations and choose New obligation to add a payment to your category."
 }

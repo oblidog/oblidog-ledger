@@ -1011,6 +1011,10 @@ export type DashboardSetup = {
      * Completed
      */
     completed?: boolean;
+    /**
+     * Has Obligations
+     */
+    has_obligations?: boolean;
     payment?: SetupPayment | null;
 };
 

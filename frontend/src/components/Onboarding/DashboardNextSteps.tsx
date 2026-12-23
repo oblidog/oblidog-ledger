@@ -1,10 +1,19 @@
 import { skipToken, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Ellipsis, Wallet } from "lucide-react"
-import { type ReactNode, Suspense, useEffect, useState } from "react"
+import { type ReactNode, Suspense, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { type LedgerPublic, OnboardingService } from "@/client"
-import { firstScheduledPaymentSearch } from "@/components/Categories/categoryPresentation"
+import {
+  CategoriesService,
+  type CategoryGroupPublic,
+  type LedgerPublic,
+  OnboardingService,
+} from "@/client"
+import { CreateGroupDialog } from "@/components/Categories/CategoryGroupDialogs"
+import { CategoryPaymentAction } from "@/components/Categories/CategoryPaymentAction"
+import { CreateCategoryDialog } from "@/components/Categories/CreateCategoryDialog"
+import { firstScheduledPeriod } from "@/components/Categories/categoryPresentation"
+import { categoryQueryKeys } from "@/components/Categories/categoryQueryKeys"
 import AddLedger from "@/components/Ledgers/AddLedger"
 import { useObligationList } from "@/components/Obligations/obligationQueries"
 import { Button } from "@/components/ui/button"
@@ -19,7 +28,7 @@ import useAuth from "@/hooks/useAuth"
 import { useLedgerEditorAccess } from "@/hooks/useLedgerCanEdit"
 import { usePublicAppConfig } from "@/hooks/usePublicAppConfig"
 import { useUpdateOnboardingGuide } from "@/hooks/useUpdateOnboardingGuide"
-import { onboardingGuideVersionKey } from "@/lib/onboardingGuide"
+import { formatBillingPeriod } from "@/i18n/format"
 
 function GuideMenu() {
   const { t } = useTranslation("app")
@@ -101,15 +110,7 @@ export function DashboardNextSteps({ ledger }: { ledger: LedgerPublic }) {
 
   if (user.onboarding_guide_enabled === false) return null
 
-  const storageKey = `oblidog:onboarding:started:${user.id}:${ledger.id}`
-  return (
-    <WorkspaceNextStep
-      key={storageKey}
-      storageKey={storageKey}
-      versionKey={onboardingGuideVersionKey(user.id)}
-      ledger={ledger}
-    />
-  )
+  return <WorkspaceNextStep key={ledger.id} ledger={ledger} />
 }
 
 function GuideCard({
@@ -176,47 +177,19 @@ function DemoPaymentExample({ ledgerId }: { ledgerId: string }) {
   )
 }
 
-function WorkspaceNextStep({
-  storageKey,
-  versionKey,
-  ledger,
-}: {
-  storageKey: string
-  versionKey: string
-  ledger: LedgerPublic
-}) {
+function WorkspaceNextStep({ ledger }: { ledger: LedgerPublic }) {
   const { t } = useTranslation("app")
   const ledgerId = ledger.id
   const canEdit = useLedgerEditorAccess(ledger)
-  const [showCompletion, setShowCompletion] = useState(false)
   const setup = useQuery({
-    queryKey: ["dashboard-setup", storageKey],
+    queryKey: ["dashboard-setup", ledgerId],
     queryFn: canEdit
       ? () => OnboardingService.readDashboardSetup({ ledgerId })
       : skipToken,
     retry: false,
   })
-  const completed =
-    canEdit &&
-    setup.isFetchedAfterMount &&
-    !setup.isError &&
-    setup.data?.completed === true
 
-  useEffect(() => {
-    if (!completed) return
-
-    const startedVersion = sessionStorage.getItem(storageKey)
-    sessionStorage.removeItem(storageKey)
-    if (startedVersion === (localStorage.getItem(versionKey) ?? "")) {
-      setShowCompletion(true)
-    }
-  }, [completed, storageKey, versionKey])
-
-  if (!canEdit || setup.isFetching) return null
-
-  function startGuide() {
-    sessionStorage.setItem(storageKey, localStorage.getItem(versionKey) ?? "")
-  }
+  if (!canEdit || !setup.isFetchedAfterMount || setup.isFetching) return null
 
   if (setup.isError) {
     return (
@@ -232,28 +205,81 @@ function WorkspaceNextStep({
       />
     )
   }
-  if (!setup.data) return null
+  if (!setup.data || setup.data.has_obligations || setup.data.completed) {
+    return null
+  }
 
-  if (setup.data.completed) {
-    if (!showCompletion) return null
+  return <FirstBillStep ledgerId={ledgerId} />
+}
 
+function FirstBillStep({ ledgerId }: { ledgerId: string }) {
+  const { t } = useTranslation("app")
+  const [createdGroup, setCreatedGroup] = useState<CategoryGroupPublic | null>(
+    null,
+  )
+  const categories = useQuery({
+    queryKey: categoryQueryKeys.categories(ledgerId),
+    queryFn: () => CategoriesService.readCategories({ ledgerId }),
+  })
+  const groups = useQuery({
+    queryKey: categoryQueryKeys.groupList(ledgerId, false),
+    queryFn: () => CategoriesService.readCategoryGroups({ ledgerId }),
+  })
+
+  if (
+    !categories.data ||
+    !groups.data ||
+    categories.isError ||
+    groups.isError
+  ) {
+    return null
+  }
+
+  const active = categories.data.data.filter((category) => category.is_active)
+  const scheduled = active.filter((category) => firstScheduledPeriod(category))
+  const next =
+    scheduled.find((category) => category.data_source_policy === "hybrid") ??
+    scheduled[0] ??
+    active.find((category) => category.data_source_policy !== "manual")
+
+  if (next) {
+    const period = firstScheduledPeriod(next)
+    const description = !period
+      ? t("onboarding.schedule_help", { name: next.name })
+      : next.data_source_policy === "automatic"
+        ? t("onboarding.automatic_help", {
+            period: formatBillingPeriod(period),
+          })
+        : t("onboarding.payment_help")
     return (
       <GuideCard
-        title={t("onboarding.completed")}
-        description={t("onboarding.integration_optional")}
-        controls={
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowCompletion(false)}
-          >
-            {t("onboarding.close")}
-          </Button>
-        }
+        title={t("onboarding.title")}
+        description={description}
+        controls={<GuideMenu />}
         action={
-          <Button asChild variant="outline">
-            <Link to="/ledgers/$ledgerId/integrations" params={{ ledgerId }}>
-              {t("onboarding.integrations")}
+          <Suspense fallback={<Skeleton className="h-9 w-36" />}>
+            <CategoryPaymentAction
+              ledgerId={ledgerId}
+              groups={groups.data.data}
+              category={next}
+              canEdit
+            />
+          </Suspense>
+        }
+      />
+    )
+  }
+
+  if (active.length > 0) {
+    return (
+      <GuideCard
+        title={t("onboarding.title")}
+        description={t("onboarding.manual_payment_help")}
+        controls={<GuideMenu />}
+        action={
+          <Button asChild>
+            <Link to="/ledgers/$ledgerId" params={{ ledgerId }}>
+              {t("obligations.obligations")}
             </Link>
           </Button>
         }
@@ -261,44 +287,44 @@ function WorkspaceNextStep({
     )
   }
 
-  const payment = setup.data.payment
+  const availableGroups = groups.data.data.filter((group) => group.is_active)
+  if (
+    createdGroup &&
+    !availableGroups.some((group) => group.id === createdGroup.id)
+  ) {
+    availableGroups.push(createdGroup)
+  }
+  const initialGroupId =
+    createdGroup?.id ??
+    (availableGroups.length === 1 ? availableGroups[0].id : "")
+  const label = t("onboarding.title")
+
   return (
     <GuideCard
-      title={t("onboarding.title")}
+      title={label}
       description={t(
-        payment
-          ? payment.automatic
-            ? "onboarding.automatic_help"
-            : "onboarding.payment_help"
-          : "onboarding.category_help",
+        availableGroups.length
+          ? "onboarding.category_help"
+          : "onboarding.group_help",
       )}
       controls={<GuideMenu />}
       action={
-        payment ? (
-          <Button asChild>
-            <Link
-              to="/ledgers/$ledgerId"
-              params={{ ledgerId }}
-              search={firstScheduledPaymentSearch(
-                payment.category_code,
-                payment.period,
-                payment.automatic,
-              )}
-              onClick={startGuide}
-            >
-              {t("onboarding.open_first_payment")}
-            </Link>
-          </Button>
+        availableGroups.length ? (
+          <Suspense fallback={<Skeleton className="h-9 w-36" />}>
+            <CreateCategoryDialog
+              ledgerId={ledgerId}
+              groups={availableGroups}
+              triggerLabel={label}
+              initialGroupId={initialGroupId}
+              defaultOpen={createdGroup !== null}
+            />
+          </Suspense>
         ) : (
-          <Button asChild>
-            <Link
-              to="/ledgers/$ledgerId/categories"
-              params={{ ledgerId }}
-              onClick={startGuide}
-            >
-              {t("onboarding.open_categories")}
-            </Link>
-          </Button>
+          <CreateGroupDialog
+            ledgerId={ledgerId}
+            triggerLabel={label}
+            onCreated={setCreatedGroup}
+          />
         )
       }
     />

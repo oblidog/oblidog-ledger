@@ -285,6 +285,7 @@ export function ObligationWorkspace({
                           "automatic" && firstPeriod
                       ? "app:obligations.first_automatic_payment_pending"
                       : "app:obligations.first_payment_unavailable",
+                { period: firstPeriod ? formatBillingPeriod(firstPeriod) : "" },
               )}
             </p>
             {!checkingFirstPayment && (

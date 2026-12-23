@@ -37,7 +37,17 @@ import { handleError } from "@/utils"
 import { type GroupFormData, groupSchema } from "./categoryForms"
 import { categoryQueryKeys } from "./categoryQueryKeys"
 
-export function CreateGroupDialog({ ledgerId }: { ledgerId: string }) {
+export function CreateGroupDialog({
+  ledgerId,
+  triggerLabel,
+  onCreated,
+}: {
+  ledgerId: string
+  triggerLabel?: string
+  onCreated?: (
+    group: Awaited<ReturnType<typeof CategoriesService.createCategoryGroup>>,
+  ) => void
+}) {
   useTranslation()
 
   const [open, setOpen] = useState(false)
@@ -50,10 +60,11 @@ export function CreateGroupDialog({ ledgerId }: { ledgerId: string }) {
   const mutation = useMutation({
     mutationFn: (data: CategoryGroupCreate) =>
       CategoriesService.createCategoryGroup({ ledgerId, requestBody: data }),
-    onSuccess: () => {
+    onSuccess: (group) => {
       showSuccessToast(i18n.t("app:categories.category_group_created"))
       form.reset()
       setOpen(false)
+      onCreated?.(group)
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () =>
@@ -67,7 +78,7 @@ export function CreateGroupDialog({ ledgerId }: { ledgerId: string }) {
       <DialogTrigger asChild>
         <Button variant="outline">
           <FolderPlus />
-          {i18n.t("app:categories.new_group")}
+          {triggerLabel ?? i18n.t("app:categories.new_group")}
         </Button>
       </DialogTrigger>
       <Form {...form}>

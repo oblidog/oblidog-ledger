@@ -44,6 +44,13 @@ from app.use_cases.exceptions import (
 
 
 def read_dashboard_setup(session: Session, ledger_id: uuid.UUID) -> DashboardSetup:
+    has_obligations = bool(
+        session.scalar(
+            select(
+                select(Obligation.id).where(Obligation.ledger_id == ledger_id).exists()
+            )
+        )
+    )
     # Match occurs_in_period without loading obligation history into Python.
     months_since_start = (
         (Obligation.period_year - extract("year", Category.first_due_date)) * 12
@@ -89,12 +96,13 @@ def read_dashboard_setup(session: Session, ledger_id: uuid.UUID) -> DashboardSet
         .limit(1)
     ).one_or_none()
     if candidate is None:
-        return DashboardSetup()
+        return DashboardSetup(has_obligations=has_obligations)
     code, first_due_date, policy, completed = candidate
     if completed:
-        return DashboardSetup(completed=True)
+        return DashboardSetup(completed=True, has_obligations=has_obligations)
     assert first_due_date is not None
     return DashboardSetup(
+        has_obligations=has_obligations,
         payment=SetupPayment(
             category_code=code,
             period=BillingPeriodInput(

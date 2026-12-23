@@ -1,14 +1,9 @@
 {
-  "title": "Dodaj pierwszą płatność cykliczną",
-  "ledger_help": "Ledger grupuje powiązane płatności, na przykład rachunki domowe. Po jego utworzeniu przewodnik pomoże Ci dodać pierwszy rachunek cykliczny.",
-  "category_help": "Otwórz Kategorie i ustaw harmonogram rachunku, na przykład za internet. Jeśli w ledgerze brakuje grupy, najpierw ją utwórz.",
-  "payment_help": "Otwórz pierwszą zaplanowaną płatność i wpisz dane, które już znasz.",
-  "automatic_help": "Otwórz pierwszą zaplanowaną płatność, gdy będzie dostępna. Harmonogram utworzy ją automatycznie.",
-  "open_first_payment": "Otwórz pierwszą płatność",
-  "open_categories": "Otwórz kategorie",
-  "completed": "Płatność cykliczna jest skonfigurowana",
-  "integration_optional": "Możesz dalej samodzielnie wpisywać dane płatności lub podłączyć integrację, która uzupełni dane rachunku.",
-  "integrations": "Zobacz integracje",
+  "title": "Dodaj pierwszy rachunek",
+  "ledger_help": "Utwórz rejestr dla powiązanych rachunków, na przykład wydatków domowych.",
+  "category_help": "Utwórz kategorię dla rachunku, który chcesz śledzić, na przykład za internet.",
+  "payment_help": "Otwórz pierwszą płatność, aby uzupełnić dane lub zobaczyć, co już zapisano.",
+  "automatic_help": "Harmonogram utworzy płatność, gdy {{period}} będzie bieżącym lub następnym miesiącem rozliczeniowym. Otwórz pierwszą płatność, aby sprawdzić, czy już jest.",
   "demo_open_example": "Zobacz przykładową płatność",
   "load_error": "Nie udało się sprawdzić następnego kroku dla tego ledgera.",
   "first_ledger": "Utwórz pierwszy ledger",
@@ -16,5 +11,7 @@
   "disable": "Wyłącz przewodnik",
   "preference": "Przewodnik startowy",
   "preference_help": "Pokazuj na Dashboardzie wskazówki dotyczące konfiguracji płatności cyklicznych.",
-  "close": "Zamknij"
+  "group_help": "Najpierw utwórz grupę powiązanych rachunków. Potem dodasz kategorię rachunku.",
+  "schedule_help": "Ustaw termin pierwszej płatności i cykl dla kategorii {{name}}.",
+  "manual_payment_help": "W Zobowiązaniach wybierz „Nowe zobowiązanie”, aby dodać płatność do swojej kategorii."
 }

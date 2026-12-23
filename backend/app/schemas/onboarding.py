@@ -60,6 +60,7 @@ class SetupPayment(BaseModel):
 
 class DashboardSetup(BaseModel):
     completed: bool = False
+    has_obligations: bool = False
     payment: SetupPayment | None = None
 
 
