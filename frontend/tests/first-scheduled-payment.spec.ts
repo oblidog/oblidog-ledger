@@ -388,7 +388,10 @@ test("creates the first recurring payment through the ordinary forms and reopens
   expect(submissions).toHaveLength(1)
 
   const summary = dialog.getByRole("region", { name: "Payment summary" })
-  await expect(summary.getByText("30 Oct 2026", { exact: true })).toBeVisible()
+  const dueDate = summary.locator("dl > div").filter({
+    has: page.getByText("Due date", { exact: true }),
+  })
+  await expect(dueDate.locator("dd")).toContainText("30 Oct 2026")
 
   await page.goto("/")
   await expect(guide).toHaveCount(0)
