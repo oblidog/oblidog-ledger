@@ -14,6 +14,16 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { apiUrl } from "@/config"
 import useAuth from "@/hooks/useAuth"
 import { usePublicAppConfig } from "@/hooks/usePublicAppConfig"
@@ -61,6 +71,52 @@ function humanDuration(seconds: number) {
   if (seconds >= 60 && seconds % 60 === 0)
     return i18n.t("app:messages.minutes", { count: seconds / 60 })
   return i18n.t("app:messages.seconds", { count: seconds })
+}
+
+function IntegrationSettingsPreview({
+  name,
+  disabled,
+}: {
+  name: string
+  disabled: boolean
+}) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button disabled={disabled}>
+          <Settings /> {i18n.t("app:integrations.view_settings")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {i18n.t("app:integrations.integration_settings")}
+          </DialogTitle>
+          <DialogDescription>
+            {i18n.t("app:integrations.demo_settings_read_only")}
+          </DialogDescription>
+        </DialogHeader>
+        <dl className="min-w-0 space-y-1">
+          <dt className="text-sm text-muted-foreground">
+            {i18n.t("app:integrations.name")}
+          </dt>
+          <dd className="text-sm font-medium [overflow-wrap:anywhere]">
+            {name}
+          </dd>
+        </dl>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              {i18n.t("common:actions.close")}
+            </Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 export function IntegrationDetails({
@@ -188,7 +244,7 @@ export function IntegrationDetails({
                   : i18n.t("app:integrations.never")}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
                 disabled={integration.isFetching}
@@ -201,14 +257,21 @@ export function IntegrationDetails({
               >
                 <RefreshCw /> {i18n.t("app:integrations.refresh")}
               </Button>
-              {isOwner && (
-                <Button
-                  disabled={integration.isError || integration.isFetching}
-                  onClick={() => setEditing(item)}
-                >
-                  <Settings /> {i18n.t("app:integrations.configure")}
-                </Button>
-              )}
+              {isOwner &&
+                config &&
+                (demo ? (
+                  <IntegrationSettingsPreview
+                    name={item.name}
+                    disabled={integration.isError || integration.isFetching}
+                  />
+                ) : (
+                  <Button
+                    disabled={integration.isError || integration.isFetching}
+                    onClick={() => setEditing(item)}
+                  >
+                    <Settings /> {i18n.t("app:integrations.configure")}
+                  </Button>
+                ))}
             </div>
           </div>
 
@@ -495,7 +558,7 @@ export function IntegrationDetails({
           </p>
         </>
       )}
-      {editing && isOwner && (
+      {editing && isOwner && config && !demo && (
         <IntegrationForm
           ledgerId={ledgerId}
           initial={editing}
