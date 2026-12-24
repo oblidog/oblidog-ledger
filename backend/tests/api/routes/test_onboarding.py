@@ -607,7 +607,7 @@ def test_dashboard_setup_uses_published_recurring_payments(
     old_draft = draft(client, headers)
     ledger_id = uuid.UUID(old_draft["ledger_id"])
     url = f"{URL}dashboard/{ledger_id}"
-    empty = {"completed": False, "payment": None}
+    empty = {"completed": False, "has_obligations": False, "payment": None}
     assert client.get(url, headers=headers).json() == empty
 
     group = categories.create_category_group(
@@ -627,7 +627,10 @@ def test_dashboard_setup_uses_published_recurring_payments(
         category_code="ONCE",
         period=BillingPeriod(2026, 11),
     )
-    assert client.get(url, headers=headers).json() == empty
+    assert client.get(url, headers=headers).json() == {
+        **empty,
+        "has_obligations": True,
+    }
 
     for name, code, policy in (
         ("Automatic bill", "AUTO", DataSourcePolicy.AUTOMATIC),
@@ -652,6 +655,7 @@ def test_dashboard_setup_uses_published_recurring_payments(
     )
     expected = {
         "completed": False,
+        "has_obligations": True,
         "payment": {
             "category_code": "INET",
             "period": {"year": 2026, "month": 11},
@@ -687,6 +691,7 @@ def test_dashboard_setup_uses_published_recurring_payments(
     )
     assert client.get(url, headers=headers).json() == {
         "completed": True,
+        "has_obligations": True,
         "payment": None,
     }
     assert client.get(URL, headers=headers).json() == old_draft
@@ -739,6 +744,7 @@ def test_dashboard_requires_payment_in_scheduled_period(
     assert pending.status_code == 200
     assert pending.json() == {
         "completed": False,
+        "has_obligations": True,
         "payment": {
             "category_code": "INET",
             "period": {"year": 2026, "month": 11},
@@ -753,5 +759,6 @@ def test_dashboard_requires_payment_in_scheduled_period(
     )
     assert client.get(url, headers=headers).json() == {
         "completed": True,
+        "has_obligations": True,
         "payment": None,
     }

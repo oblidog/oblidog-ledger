@@ -58,10 +58,18 @@ export function CreateCategoryDialog({
   ledgerId,
   groups,
   onCreated,
+  triggerLabel,
+  initialGroupId = "",
+  open: controlledOpen,
+  onOpenChange,
 }: {
   ledgerId: string
   groups: { id: string; name: string; is_active: boolean }[]
   onCreated?: (category: CategoryPublic) => void
+  triggerLabel?: string
+  initialGroupId?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   useTranslation()
 
@@ -69,7 +77,9 @@ export function CreateCategoryDialog({
     queryKey: ["ledger", ledgerId],
     queryFn: () => LedgersService.readLedger({ ledgerId }),
   })
-  const [open, setOpen] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = controlledOpen ?? localOpen
+  const setOpen = onOpenChange ?? setLocalOpen
   const [counterparty, setCounterparty] = useState<CounterpartySummary | null>(
     null,
   )
@@ -79,7 +89,7 @@ export function CreateCategoryDialog({
   const form = useForm<CategoryFormData>({
     resolver: zodResolver(categorySchema),
     defaultValues: {
-      category_group_id: "",
+      category_group_id: initialGroupId,
       name: "",
       description: "",
       code: "",
@@ -95,6 +105,15 @@ export function CreateCategoryDialog({
     if (!open)
       form.resetField("currency", { defaultValue: ledger.default_currency })
   }, [open, ledger.default_currency, form])
+  useEffect(() => {
+    const groupId = form.getValues("category_group_id")
+    if (
+      groupId &&
+      !groups.some((group) => group.is_active && group.id === groupId)
+    ) {
+      form.resetField("category_group_id", { defaultValue: "" })
+    }
+  }, [form, groups])
   const mutation = useMutation({
     mutationFn: async (data: CategoryCreate) => {
       const created = await CategoriesService.createCategory({
@@ -145,7 +164,7 @@ export function CreateCategoryDialog({
       <DialogTrigger asChild>
         <Button disabled={activeGroups.length === 0}>
           <Plus />
-          {i18n.t("app:categories.new_category")}
+          {triggerLabel ?? i18n.t("app:categories.new_category")}
         </Button>
       </DialogTrigger>
       <Form {...form}>

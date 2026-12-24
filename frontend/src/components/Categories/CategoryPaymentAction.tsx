@@ -10,7 +10,7 @@ import { EditCategoryDialog } from "./EditCategoryDialog"
 
 type Props = Pick<
   Parameters<typeof EditCategoryDialog>[0],
-  "ledgerId" | "groups"
+  "ledgerId" | "groups" | "open" | "onOpenChange"
 > & {
   category: CategoryPublic
   canEdit: boolean
@@ -21,6 +21,8 @@ export function CategoryPaymentAction({
   groups,
   category,
   canEdit,
+  open,
+  onOpenChange,
 }: Props) {
   const { t } = useTranslation(["app"])
   if (!category.is_active) return null
@@ -53,6 +55,8 @@ export function CategoryPaymentAction({
       ledgerId={ledgerId}
       groups={groups}
       category={category}
+      open={open}
+      onOpenChange={onOpenChange}
       trigger={
         <Button
           variant="outline"
