@@ -748,7 +748,11 @@ test("edit dismissals protect changes and a failed save keeps the draft open", a
   await save.click()
   await expect(edit).toHaveCount(0)
   await expect(confirm).toHaveCount(0)
-  await expect(details.getByText("130.50 PLN", { exact: true })).toBeVisible()
+  await expect(
+    details
+      .getByRole("region", { name: "Payment summary" })
+      .getByText("130.50 PLN", { exact: true }),
+  ).toBeVisible()
   expect(mutations).toHaveLength(1)
 })
 
