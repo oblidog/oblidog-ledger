@@ -118,6 +118,7 @@ export function ObligationDueDateField({
   dueDate,
   setDueDate,
   dueDateLimits,
+  showRange = true,
   dueDateError,
 }: Pick<
   ValueFieldsProps,
@@ -128,7 +129,7 @@ export function ObligationDueDateField({
   | "setDueDate"
   | "dueDateLimits"
   | "dueDateError"
->) {
+> & { showRange?: boolean }) {
   useTranslation()
   return (
     <div className="space-y-2">
@@ -157,20 +158,35 @@ export function ObligationDueDateField({
         value={dueDate}
         onChange={(event) => setDueDate(event.target.value)}
       />
-      <p
-        id={`${idPrefix}-due-date-range`}
-        className="text-xs text-muted-foreground"
-      >
-        {i18n.t("app:obligations.due_date_range", {
-          min: formatDate(dueDateLimits.min, { dateStyle: "long" }),
-          max: formatDate(dueDateLimits.max, { dateStyle: "long" }),
-        })}
-      </p>
+      {showRange && (
+        <ObligationDueDateRange
+          idPrefix={idPrefix}
+          dueDateLimits={dueDateLimits}
+        />
+      )}
       <ObligationFieldError
         id={`${idPrefix}-due-date-error`}
         message={dueDateError}
       />
     </div>
+  )
+}
+
+export function ObligationDueDateRange({
+  idPrefix,
+  dueDateLimits,
+}: Pick<ValueFieldsProps, "idPrefix" | "dueDateLimits">) {
+  useTranslation()
+  return (
+    <p
+      id={`${idPrefix}-due-date-range`}
+      className="text-xs text-muted-foreground"
+    >
+      {i18n.t("app:obligations.due_date_range", {
+        min: formatDate(dueDateLimits.min, { dateStyle: "long" }),
+        max: formatDate(dueDateLimits.max, { dateStyle: "long" }),
+      })}
+    </p>
   )
 }
 
@@ -198,19 +214,5 @@ export function ObligationNotesField({
         onChange={(event) => setNotes(event.target.value)}
       />
     </div>
-  )
-}
-
-export function ObligationValueFields(props: ValueFieldsProps) {
-  useTranslation()
-  return (
-    <>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <ObligationAmountField {...props} />
-        <ObligationIssueDateField {...props} />
-        <ObligationDueDateField {...props} />
-      </div>
-      <ObligationNotesField {...props} />
-    </>
   )
 }

@@ -6,20 +6,21 @@ import {
   ObligationsService,
   type PaymentExecution,
 } from "@/client"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Dialog } from "@/components/ui/dialog"
+import { FormDialog } from "@/components/ui/form-dialog"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { useFormDialogDismissal } from "@/components/ui/use-form-dialog-dismissal"
 import { i18n } from "@/i18n"
 import { handleError } from "@/utils"
 import { PaymentExecutionField } from "./ObligationPaymentExecution"
-import { ObligationValueFields } from "./ObligationValueFields"
+import {
+  ObligationAmountField,
+  ObligationDueDateField,
+  ObligationDueDateRange,
+  ObligationIssueDateField,
+  ObligationNotesField,
+} from "./ObligationValueFields"
 import { dueDateRange } from "./obligationLogic"
-import { touchDialogClasses } from "./obligationPresentation"
 import { obligationQueryKeys } from "./obligationQueries"
 import { obligationValueErrors } from "./obligationValidation"
 
@@ -144,64 +145,101 @@ export function EditObligationDialog({
     },
   })
 
+  const { requestClose, confirmation } = useFormDialogDismissal({
+    dirty: hasChanges || amountBadInput,
+    saving: mutation.isPending,
+    close: () => onOpenChange(false),
+  })
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className={`max-h-[calc(100dvh-2rem)] overflow-y-auto ${touchDialogClasses}`}
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}
+    >
+      <FormDialog
+        width="medium"
+        title={i18n.t("app:obligations.edit_obligation")}
+        description={i18n.t(
+          "app:obligations.update_manually_entered_values_and_notes",
+        )}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          // The existing value may be outside the current input range.
+          // Validate the changes before sending only the edited fields.
+          if (!hasChanges || invalid || submitLock.current) return
+          submitLock.current = true
+          void mutation
+            .mutateAsync()
+            .catch(() => {})
+            .finally(() => {
+              submitLock.current = false
+            })
+        }}
+        action={
+          <LoadingButton
+            type="submit"
+            loading={mutation.isPending}
+            disabled={!hasChanges || invalid}
+          >
+            {i18n.t("app:obligations.save_changes")}
+          </LoadingButton>
+        }
       >
-        <DialogHeader className="pr-10">
-          <DialogTitle>{i18n.t("app:obligations.edit_obligation")}</DialogTitle>
-          <DialogDescription>
-            {i18n.t("app:obligations.update_manually_entered_values_and_notes")}
-          </DialogDescription>
-        </DialogHeader>
         <div className="space-y-4">
-          <ObligationValueFields
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ObligationAmountField
+              idPrefix="edit-obligation"
+              currency={obligation.currency}
+              currentAmount={currentAmount}
+              amountError={valueErrors.amountError}
+              onAmountChange={(value, badInput) => {
+                setCurrentAmount(value)
+                setAmountBadInput(badInput)
+              }}
+            />
+            <PaymentExecutionField
+              value={paymentExecution}
+              onChange={setPaymentExecution}
+              disabled={mutation.isPending}
+              wrapLabel
+            />
+            <ObligationIssueDateField
+              idPrefix="edit-obligation"
+              issueDate={issueDate}
+              setIssueDate={setIssueDate}
+              dueDate={dueDate}
+              issueDateError={valueErrors.issueDateError}
+            />
+            <ObligationDueDateField
+              idPrefix="edit-obligation"
+              issueDate={issueDate}
+              dueDate={dueDate}
+              setDueDate={setDueDate}
+              dueDateLimits={dueDateLimits}
+              dueDateError={valueErrors.dueDateError}
+              showRange={false}
+            />
+            <div className="sm:col-span-2">
+              <ObligationDueDateRange
+                idPrefix="edit-obligation"
+                dueDateLimits={dueDateLimits}
+              />
+            </div>
+          </div>
+          <ObligationNotesField
             idPrefix="edit-obligation"
-            currency={obligation.currency}
-            currentAmount={currentAmount}
-            onAmountChange={(value, badInput) => {
-              setCurrentAmount(value)
-              setAmountBadInput(badInput)
-            }}
-            issueDate={issueDate}
-            setIssueDate={setIssueDate}
-            dueDate={dueDate}
-            setDueDate={setDueDate}
-            dueDateLimits={dueDateLimits}
-            {...valueErrors}
             notes={notes}
             setNotes={setNotes}
-          />
-          <PaymentExecutionField
-            value={paymentExecution}
-            onChange={setPaymentExecution}
-            disabled={mutation.isPending}
           />
           {!hasChanges && (
             <p className="text-sm text-muted-foreground">
               {i18n.t("app:obligations.change_a_field_to_save")}
             </p>
           )}
-          <LoadingButton
-            className="min-h-11 w-full"
-            loading={mutation.isPending}
-            disabled={!hasChanges || invalid}
-            onClick={() => {
-              if (!hasChanges || invalid || submitLock.current) return
-              submitLock.current = true
-              void mutation
-                .mutateAsync()
-                .catch(() => {})
-                .finally(() => {
-                  submitLock.current = false
-                })
-            }}
-          >
-            {i18n.t("app:obligations.save_changes")}
-          </LoadingButton>
         </div>
-      </DialogContent>
+      </FormDialog>
+      {confirmation}
     </Dialog>
   )
 }
