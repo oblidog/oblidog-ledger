@@ -8,6 +8,8 @@ const userId = "22222222-2222-4222-8222-222222222222"
 async function mockApi(page: Page, demo = true, readOnly = false) {
   const restrictedRequests: string[] = []
   const writes: string[] = []
+  let integrationName = "Electricity"
+  let integrationRevision = 1
   await page.addInitScript(() => localStorage.setItem("oblidog-language", "en"))
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request()
@@ -64,12 +66,12 @@ async function mockApi(page: Page, demo = true, readOnly = false) {
       id: categoryId,
       ledger_id: ledgerId,
       category_id: categoryId,
-      name: "Electricity",
+      name: integrationName,
       credentials: [],
       enabled: true,
       health: "healthy",
       execution_state: "finished",
-      revision: 1,
+      revision: integrationRevision,
       run_timeout_seconds: 300,
       stale_after_seconds: 172800,
       is_stale: false,
@@ -106,8 +108,23 @@ async function mockApi(page: Page, demo = true, readOnly = false) {
           },
         ],
       })
-    if (path.endsWith(`/integrations/${categoryId}`) && req.method() === "GET")
-      return send(integration)
+    if (path.endsWith(`/integrations/${categoryId}`)) {
+      if (req.method() === "GET") return send(integration)
+      if (!demo && !readOnly && req.method() === "PATCH") {
+        const payload = req.postDataJSON()
+        expect(payload).toEqual({
+          name: "Updated electricity",
+          expected_revision: integrationRevision,
+        })
+        integrationName = payload.name
+        integrationRevision += 1
+        return send({
+          ...integration,
+          name: integrationName,
+          revision: integrationRevision,
+        })
+      }
+    }
     if (path.endsWith("/integrations") && req.method() === "GET")
       return send({ data: [integration], count: 1 })
     if (path.includes("/integrations") || path.includes("/system-runs")) {
@@ -194,13 +211,26 @@ test("integration and System Run previews never call restricted APIs", async ({
       .getByRole("list", { name: "Integration runs", exact: true })
       .locator("li"),
   ).toHaveCount(1)
-  await page.getByRole("button", { name: "Configure", exact: true }).click()
+  const settings = page.getByRole("button", {
+    name: "View settings",
+    exact: true,
+  })
   await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Save changes", exact: true }),
-  ).toBeDisabled()
-  await page.getByRole("button", { name: "Close", exact: true }).click()
+    page.getByRole("button", { name: "Configure", exact: true }),
+  ).toHaveCount(0)
+  await settings.click()
+  const preview = page.getByRole("dialog", { name: "Integration settings" })
+  await expect(preview).toContainText(
+    "Settings are read-only in the public demo.",
+  )
+  await expect(preview.getByText("Electricity", { exact: true })).toBeVisible()
+  await expect(preview.getByRole("textbox")).toHaveCount(0)
+  await expect(
+    preview.getByRole("button", { name: "Save changes", exact: true }),
+  ).toHaveCount(0)
+  await preview.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(preview).toHaveCount(0)
+  await expect(settings).toBeFocused()
   await noOverflow(page)
 
   await page.goto(`/ledgers/${ledgerId}/system-run`)
@@ -213,6 +243,28 @@ test("integration and System Run previews never call restricted APIs", async ({
   await noOverflow(page)
   expect(restrictedRequests).toEqual([])
   expect(writes).toEqual([])
+})
+
+test("the integration owner can still edit settings outside the demo", async ({
+  page,
+}) => {
+  const { restrictedRequests, writes } = await mockApi(page, false)
+  const path = `/ledgers/${ledgerId}/integrations/${categoryId}`
+  await page.goto(path)
+  await page.getByRole("button", { name: "Configure", exact: true }).click()
+  const editor = page.getByRole("dialog", { name: "Configure integration" })
+  const name = editor.getByRole("textbox", { name: "Name", exact: true })
+  await expect(name).toHaveValue("Electricity")
+  await name.fill("Updated electricity")
+  await editor
+    .getByRole("button", { name: "Save changes", exact: true })
+    .click()
+  await expect(editor).toHaveCount(0)
+  await expect(
+    page.getByRole("heading", { name: "Updated electricity", exact: true }),
+  ).toBeVisible()
+  expect(writes).toEqual([`/api/v1${path}`])
+  expect(restrictedRequests).toEqual([])
 })
 
 test("compact indicator explains demo and screenshot CSS does not shift the page", async ({
