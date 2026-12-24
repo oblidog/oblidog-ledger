@@ -60,14 +60,16 @@ export function CreateCategoryDialog({
   onCreated,
   triggerLabel,
   initialGroupId = "",
-  defaultOpen = false,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   ledgerId: string
   groups: { id: string; name: string; is_active: boolean }[]
   onCreated?: (category: CategoryPublic) => void
   triggerLabel?: string
   initialGroupId?: string
-  defaultOpen?: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   useTranslation()
 
@@ -75,7 +77,9 @@ export function CreateCategoryDialog({
     queryKey: ["ledger", ledgerId],
     queryFn: () => LedgersService.readLedger({ ledgerId }),
   })
-  const [open, setOpen] = useState(defaultOpen)
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = controlledOpen ?? localOpen
+  const setOpen = onOpenChange ?? setLocalOpen
   const [counterparty, setCounterparty] = useState<CounterpartySummary | null>(
     null,
   )
@@ -101,6 +105,15 @@ export function CreateCategoryDialog({
     if (!open)
       form.resetField("currency", { defaultValue: ledger.default_currency })
   }, [open, ledger.default_currency, form])
+  useEffect(() => {
+    const groupId = form.getValues("category_group_id")
+    if (
+      groupId &&
+      !groups.some((group) => group.is_active && group.id === groupId)
+    ) {
+      form.resetField("category_group_id", { defaultValue: "" })
+    }
+  }, [form, groups])
   const mutation = useMutation({
     mutationFn: async (data: CategoryCreate) => {
       const created = await CategoriesService.createCategory({

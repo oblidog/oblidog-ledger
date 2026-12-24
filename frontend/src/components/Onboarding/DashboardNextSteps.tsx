@@ -1,11 +1,11 @@
-import { skipToken, useQuery } from "@tanstack/react-query"
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Ellipsis, Wallet } from "lucide-react"
 import { type ReactNode, Suspense, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   CategoriesService,
-  type CategoryGroupPublic,
+  type CategoryPublic,
   type LedgerPublic,
   OnboardingService,
 } from "@/client"
@@ -177,10 +177,16 @@ function DemoPaymentExample({ ledgerId }: { ledgerId: string }) {
   )
 }
 
+type FirstBillForm =
+  | { kind: "group" }
+  | { kind: "category"; groupId: string }
+  | { kind: "schedule"; category: CategoryPublic }
+
 function WorkspaceNextStep({ ledger }: { ledger: LedgerPublic }) {
   const { t } = useTranslation("app")
   const ledgerId = ledger.id
   const canEdit = useLedgerEditorAccess(ledger)
+  const [form, setForm] = useState<FirstBillForm | null>(null)
   const setup = useQuery({
     queryKey: ["dashboard-setup", ledgerId],
     queryFn: canEdit
@@ -191,7 +197,7 @@ function WorkspaceNextStep({ ledger }: { ledger: LedgerPublic }) {
 
   if (!canEdit || !setup.isFetchedAfterMount) return null
 
-  if (!setup.data && setup.isError) {
+  if (!form && !setup.data && setup.isError) {
     return (
       <GuideCard
         title={t("onboarding.title")}
@@ -205,24 +211,34 @@ function WorkspaceNextStep({ ledger }: { ledger: LedgerPublic }) {
       />
     )
   }
-  if (!setup.data || setup.data.has_obligations || setup.data.completed) {
+  if (
+    !form &&
+    (!setup.data || setup.data.has_obligations || setup.data.completed)
+  ) {
     return null
   }
 
-  return <FirstBillStep ledgerId={ledgerId} />
+  return <FirstBillStep ledgerId={ledgerId} form={form} setForm={setForm} />
 }
 
-function FirstBillStep({ ledgerId }: { ledgerId: string }) {
+function FirstBillStep({
+  ledgerId,
+  form,
+  setForm,
+}: {
+  ledgerId: string
+  form: FirstBillForm | null
+  setForm: (form: FirstBillForm | null) => void
+}) {
   const { t } = useTranslation("app")
-  const [createdGroup, setCreatedGroup] = useState<CategoryGroupPublic | null>(
-    null,
-  )
+  const queryClient = useQueryClient()
+  const groupListKey = categoryQueryKeys.groupList(ledgerId, false)
   const categories = useQuery({
     queryKey: categoryQueryKeys.categories(ledgerId),
     queryFn: () => CategoriesService.readCategories({ ledgerId }),
   })
   const groups = useQuery({
-    queryKey: categoryQueryKeys.groupList(ledgerId, false),
+    queryKey: groupListKey,
     queryFn: () => CategoriesService.readCategoryGroups({ ledgerId }),
   })
 
@@ -230,10 +246,17 @@ function FirstBillStep({ ledgerId }: { ledgerId: string }) {
 
   const active = categories.data.data.filter((category) => category.is_active)
   const scheduled = active.filter((category) => firstScheduledPeriod(category))
+  // An open form owns the step until the user actually saves or dismisses it.
   const next =
-    scheduled.find((category) => category.data_source_policy === "hybrid") ??
-    scheduled[0] ??
-    active.find((category) => category.data_source_policy !== "manual")
+    form?.kind === "schedule"
+      ? form.category
+      : !form
+        ? (scheduled.find(
+            (category) => category.data_source_policy === "hybrid",
+          ) ??
+          scheduled[0] ??
+          active.find((category) => category.data_source_policy !== "manual"))
+        : undefined
 
   if (next) {
     const period = firstScheduledPeriod(next)
@@ -256,6 +279,10 @@ function FirstBillStep({ ledgerId }: { ledgerId: string }) {
               groups={groups.data.data}
               category={next}
               canEdit
+              open={form?.kind === "schedule"}
+              onOpenChange={(open) =>
+                setForm(open ? { kind: "schedule", category: next } : null)
+              }
             />
           </Suspense>
         }
@@ -263,7 +290,7 @@ function FirstBillStep({ ledgerId }: { ledgerId: string }) {
     )
   }
 
-  if (active.length > 0) {
+  if (!form && active.length > 0) {
     return (
       <GuideCard
         title={t("onboarding.title")}
@@ -281,42 +308,61 @@ function FirstBillStep({ ledgerId }: { ledgerId: string }) {
   }
 
   const availableGroups = groups.data.data.filter((group) => group.is_active)
-  if (
-    createdGroup &&
-    !availableGroups.some((group) => group.id === createdGroup.id)
-  ) {
-    availableGroups.push(createdGroup)
-  }
+  const showCategory = form
+    ? form.kind === "category"
+    : availableGroups.length > 0
   const initialGroupId =
-    createdGroup?.id ??
-    (availableGroups.length === 1 ? availableGroups[0].id : "")
+    form?.kind === "category"
+      ? form.groupId
+      : availableGroups.length === 1
+        ? availableGroups[0].id
+        : ""
   const label = t("onboarding.title")
 
   return (
     <GuideCard
       title={label}
       description={t(
-        availableGroups.length
-          ? "onboarding.category_help"
-          : "onboarding.group_help",
+        showCategory ? "onboarding.category_help" : "onboarding.group_help",
       )}
       controls={<GuideMenu />}
       action={
-        availableGroups.length ? (
+        showCategory ? (
           <Suspense fallback={<Skeleton className="h-9 w-36" />}>
             <CreateCategoryDialog
               ledgerId={ledgerId}
               groups={availableGroups}
               triggerLabel={label}
               initialGroupId={initialGroupId}
-              defaultOpen={createdGroup !== null}
+              open={form?.kind === "category"}
+              onOpenChange={(open) =>
+                setForm(
+                  open ? { kind: "category", groupId: initialGroupId } : null,
+                )
+              }
             />
           </Suspense>
         ) : (
           <CreateGroupDialog
             ledgerId={ledgerId}
             triggerLabel={label}
-            onCreated={setCreatedGroup}
+            open={form?.kind === "group"}
+            onOpenChange={(open) => setForm(open ? { kind: "group" } : null)}
+            onCreated={(group) => {
+              queryClient.setQueryData<typeof groups.data>(
+                groupListKey,
+                (previous) => {
+                  const data = [
+                    ...(previous?.data ?? []).filter(
+                      ({ id }) => id !== group.id,
+                    ),
+                    group,
+                  ]
+                  return { data, count: data.length }
+                },
+              )
+              setForm({ kind: "category", groupId: group.id })
+            }}
           />
         )
       }

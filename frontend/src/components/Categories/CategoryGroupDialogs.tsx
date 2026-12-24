@@ -40,17 +40,23 @@ import { categoryQueryKeys } from "./categoryQueryKeys"
 export function CreateGroupDialog({
   ledgerId,
   triggerLabel,
+  open: controlledOpen,
+  onOpenChange,
   onCreated,
 }: {
   ledgerId: string
   triggerLabel?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   onCreated?: (
     group: Awaited<ReturnType<typeof CategoriesService.createCategoryGroup>>,
   ) => void
 }) {
   useTranslation()
 
-  const [open, setOpen] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = controlledOpen ?? localOpen
+  const setOpen = onOpenChange ?? setLocalOpen
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const form = useForm<GroupFormData>({
@@ -74,7 +80,12 @@ export function CreateGroupDialog({
   })
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!mutation.isPending) setOpen(next)
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline">
           <FolderPlus />

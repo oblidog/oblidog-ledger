@@ -50,6 +50,8 @@ async function mockWorkspace(
   page: Page,
   {
     empty = false,
+    emptyGroups = empty,
+    emptyCategories = empty,
     firstExists = false,
     initialObligation = obligation,
     racesWithScheduler = false,
@@ -64,9 +66,9 @@ async function mockWorkspace(
   } = {},
 ) {
   let ledgers = !empty
-  let groups = !empty
+  let groups = !emptyGroups
   const extraCategories: CategoryPublic[] = []
-  let categories = !empty
+  let categories = !emptyCategories
   let guideEnabled = true
   let exists = firstExists
   let savedObligation = initialObligation
@@ -418,6 +420,116 @@ test("creates the first recurring payment through the ordinary forms and reopens
     dialog.getByRole("heading", { name: "Phone bill" }),
   ).toBeVisible()
   expect(submissions).toHaveLength(2)
+})
+
+test("preserves a dirty category form when another tab completes first-bill setup", async ({
+  page,
+}) => {
+  await mockWorkspace(page, { emptyCategories: true })
+  let otherTabSaved = false
+  await page.route(/\/api\/v1\/onboarding\/dashboard\//, async (route) => {
+    if (!otherTabSaved) return route.fallback()
+    return route.fulfill({
+      json: { completed: true, has_obligations: true, payment: null },
+    })
+  })
+  await page.route(
+    /\/api\/v1\/ledgers\/[^/?]+\/categories(?:\?|$)/,
+    async (route) => {
+      if (!otherTabSaved) return route.fallback()
+      return route.fulfill({ json: { data: [category], count: 1 } })
+    },
+  )
+
+  await page.goto("/")
+  const guide = page.getByRole("region", { name: "Add your first bill" })
+  await guide.getByRole("button", { name: "Add your first bill" }).click()
+  const name = page.getByRole("dialog").getByLabel("Name", { exact: true })
+  await name.fill("Unfinished household bill")
+
+  otherTabSaved = true
+  const refreshed = page.waitForResponse(
+    (response) =>
+      response.url().includes("/onboarding/dashboard/") && response.ok(),
+  )
+  const categoriesRefreshed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `/api/v1${ledgerPath}/categories` &&
+      response.ok(),
+  )
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await Promise.all([refreshed, categoriesRefreshed])
+
+  await expect(name).toHaveValue("Unfinished household bill")
+  await page.keyboard.press("Escape")
+  const confirmation = page.getByRole("dialog", {
+    name: "Discard unsaved changes?",
+  })
+  await confirmation.getByRole("button", { name: "Keep editing" }).click()
+  await expect(name).toHaveValue("Unfinished household bill")
+  await page.keyboard.press("Escape")
+  await confirmation.getByRole("button", { name: "Discard changes" }).click()
+  await expect(guide).toHaveCount(0)
+})
+
+test("removes a newly created group from the first category form when it is archived", async ({
+  page,
+}) => {
+  await mockWorkspace(page, { emptyGroups: true, emptyCategories: true })
+  let archived = false
+  await page.route(
+    /\/api\/v1\/ledgers\/[^/?]+\/category-groups(?:\?|$)/,
+    async (route) => {
+      if (!archived || route.request().method() !== "GET")
+        return route.fallback()
+      return route.fulfill({ json: { data: [], count: 0 } })
+    },
+  )
+
+  await page.goto("/")
+  const guide = page.getByRole("region", { name: "Add your first bill" })
+  await guide.getByRole("button", { name: "Add your first bill" }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Name", { exact: true }).fill(group.name)
+  const savedGroups = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+        `/api/v1${ledgerPath}/category-groups` &&
+      response.request().method() === "GET" &&
+      response.ok(),
+  )
+  await dialog
+    .getByRole("button", { name: "Create group", exact: true })
+    .click()
+  await savedGroups
+  const groupField = dialog.getByRole("combobox", {
+    name: "Group",
+    exact: true,
+  })
+  await expect(groupField).toContainText(group.name)
+  await dialog.getByLabel("Name", { exact: true }).fill("Unfinished bill")
+
+  archived = true
+  const groupsRefreshed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+        `/api/v1${ledgerPath}/category-groups` && response.ok(),
+  )
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await groupsRefreshed
+  await expect(groupField).toContainText("Choose a group")
+  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue(
+    "Unfinished bill",
+  )
+  await page.keyboard.press("Escape")
+  await page
+    .getByRole("dialog", { name: "Discard unsaved changes?" })
+    .getByRole("button", { name: "Discard changes" })
+    .click()
+  await guide.getByRole("button", { name: "Add your first bill" }).click()
+  await expect(
+    dialog.getByRole("heading", { name: "Create category group" }),
+  ).toBeVisible()
 })
 
 test("keeps the empty ledger action when the guide is disabled and restores it from the profile", async ({
