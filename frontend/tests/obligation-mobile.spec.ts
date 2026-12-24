@@ -17,6 +17,7 @@ async function mockWorkspace(
     incomplete?: boolean
     readOnly?: boolean
     secondObligation?: boolean
+    language?: "en" | "pl" | "de"
   } = {},
 ) {
   const obligation: ObligationPublic = {
@@ -93,6 +94,7 @@ async function mockWorkspace(
         email: "mobile@example.com",
         is_active: true,
         is_superuser: false,
+        language: options.language,
       }
     else if (path.endsWith(`/ledgers/${ledgerId}`)) json = ledger
     else if (path.endsWith("/ledgers/") || path.endsWith("/ledgers"))
@@ -619,11 +621,9 @@ for (const width of [320, 1363]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: width === 320 ? 640 : 936 })
-    await page.addInitScript(() =>
-      localStorage.setItem("oblidog-language", "de"),
-    )
     const { obligation } = await mockWorkspace(page, {
       lifecycle: "collecting_data",
+      language: "de",
     })
     obligation.payment_execution = "automatic_collection"
     await openWorkspace(page)
