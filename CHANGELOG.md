@@ -1,3 +1,19 @@
+## v0.26.6 (2026-12-24)
+
+### Fix
+
+- **demo**: show read-only integration settings (#769)
+- **obligations**: keep selected billing months next to the picker (#768)
+- **obligations**: align the edit dialog with creation (#767)
+- **onboarding**: guide the first bill through regular forms (#766)
+- **demo**: open a saved payment without a preview mode (#765)
+- **categories**: render categories as a list on mobile (#761)
+- **categories**: move payment shortcuts out of category rows (#760)
+- **email**: simplify daily and monthly report copy (#758)
+- **i18n**: clarify native date and month fields (#759)
+- **analytics**: distinguish estimated bills from recorded costs (#754)
+- **forms**: confirm before discarding unsaved changes (#753)
+
 ## v0.26.5 (2026-12-22)
 
 ### Fix
