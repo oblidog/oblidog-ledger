@@ -153,21 +153,6 @@ export function ObligationWorkspace({
   const clearFilters = () =>
     update({ periods: [], categoryCode: "", lifecycle: "" })
   const activeFilters: ActiveFilter[] = []
-  for (const selected of periods) {
-    const parsed = parseMonthInput(selected)
-    if (!parsed) continue
-    activeFilters.push({
-      key: `period-${selected}`,
-      label: i18n.t("app:messages.filter_period", {
-        value: formatBillingPeriod({
-          year: Number(parsed.year),
-          month: Number(parsed.month),
-        }),
-      }),
-      onRemove: () =>
-        update({ periods: periods.filter((item) => item !== selected) }),
-    })
-  }
   if (categoryCode) {
     const categoryName =
       categories.data?.data.find((category) => category.code === categoryCode)
