@@ -1,4 +1,9 @@
 {
+  "date_input_selection": "Wybrano: {{selection}}",
+  "date_input_native_hint": "Wpisz datę w kolejności widocznej w polu lub wybierz ją z kalendarza.",
+  "date_input_text_hint": "Wpisz kolejno rok, miesiąc i dzień (RRRR-MM-DD).",
+  "month_input_text_hint": "Wpisz kolejno rok i miesiąc (RRRR-MM).",
+  "discard_form_description": "Zmiany wprowadzone w formularzu zostaną utracone.",
   "close": "Zamknij",
   "pagination": "stronicowanie",
   "go_to_previous_page": "Przejdź do poprzedniej strony",

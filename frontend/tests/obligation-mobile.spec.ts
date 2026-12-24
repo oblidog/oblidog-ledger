@@ -17,6 +17,7 @@ async function mockWorkspace(
     incomplete?: boolean
     readOnly?: boolean
     secondObligation?: boolean
+    language?: "en" | "pl" | "de"
   } = {},
 ) {
   const obligation: ObligationPublic = {
@@ -93,6 +94,7 @@ async function mockWorkspace(
         email: "mobile@example.com",
         is_active: true,
         is_superuser: false,
+        language: options.language,
       }
     else if (path.endsWith(`/ledgers/${ledgerId}`)) json = ledger
     else if (path.endsWith("/ledgers/") || path.endsWith("/ledgers"))
@@ -612,6 +614,146 @@ test("a December Rent conflict preserves input and opens the existing obligation
       .getByRole("dialog")
       .getByRole("heading", { name: "Rent", exact: true }),
   ).toBeVisible()
+})
+
+for (const width of [320, 1363]) {
+  test(`obligation edit uses the responsive form layout at ${width}px in German`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 936 })
+    const { obligation } = await mockWorkspace(page, {
+      lifecycle: "collecting_data",
+      language: "de",
+    })
+    obligation.payment_execution = "automatic_collection"
+    await openWorkspace(page)
+    await page.getByText(name, { exact: true }).click()
+    await page
+      .getByRole("dialog", { name, exact: true })
+      .getByRole("button", { name: "Bearbeiten", exact: true })
+      .click()
+
+    const form = page.getByRole("dialog", {
+      name: "Zahlungsverpflichtung bearbeiten",
+    })
+    const body = form.locator('[data-slot="form-dialog-body"]')
+    const amount = form.getByLabel("Aktueller Betrag")
+    const execution = form.getByRole("combobox", { name: "Zahlungsausführung" })
+    const issueDate = form.getByLabel("Ausstellungsdatum")
+    const dueDate = form.getByLabel("Fälligkeitsdatum")
+    const dueDateRange = form.getByText(/Zulässige Fälligkeit:/)
+    const notes = form.getByLabel("Notizen")
+    const save = form.getByRole("button", { name: "Änderungen speichern" })
+    const cancel = form.getByRole("button", { name: "Abbrechen" })
+
+    await expect(execution).toContainText("Automatischer Einzug")
+    await expect(notes).toHaveValue(obligation.notes ?? "")
+    await expect(save).toBeInViewport()
+    await expect(cancel).toBeInViewport()
+    expect(
+      await body.evaluate((element) => element.scrollWidth),
+    ).toBeLessThanOrEqual(await body.evaluate((element) => element.clientWidth))
+
+    const amountBox = (await amount.boundingBox())!
+    const executionBox = (await execution.boundingBox())!
+    const issueBox = (await issueDate.boundingBox())!
+    const dueBox = (await dueDate.boundingBox())!
+    expect((await dueDateRange.boundingBox())!.y).toBeGreaterThan(dueBox.y)
+    if (width === 320) {
+      expect(executionBox.y).toBeGreaterThan(amountBox.y)
+      expect(issueBox.y).toBeGreaterThan(executionBox.y)
+      expect(dueBox.y).toBeGreaterThan(issueBox.y)
+      await notes.scrollIntoViewIfNeeded()
+      await expect(save).toBeInViewport()
+      await expect(cancel).toBeInViewport()
+    } else {
+      expect((await form.boundingBox())!.width).toBeGreaterThan(512)
+      expect(executionBox.x).toBeGreaterThan(amountBox.x + amountBox.width)
+      expect(dueBox.x).toBeGreaterThan(issueBox.x + issueBox.width)
+      expect(Math.abs(issueBox.y - dueBox.y)).toBeLessThan(3)
+      expect((await save.boundingBox())!.x).toBeGreaterThan(
+        (await cancel.boundingBox())!.x,
+      )
+    }
+  })
+}
+
+test("edit dismissals protect changes and a failed save keeps the draft open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 844 })
+  const { obligation, mutations } = await mockWorkspace(page, {
+    lifecycle: "collecting_data",
+  })
+  let attempts = 0
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(`**/obligations/${key}*`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback()
+    attempts += 1
+    if (attempts === 1) {
+      await gate
+      await route.fulfill({ status: 500, json: { detail: "Unable to save." } })
+      return
+    }
+    await route.fallback()
+  })
+  await openWorkspace(page)
+  await page.getByText(name, { exact: true }).click()
+  const details = page.getByRole("dialog", { name, exact: true })
+  const openEdit = () =>
+    details.getByRole("button", { name: "Edit", exact: true }).click()
+  const edit = page.getByRole("dialog", { name: "Edit obligation" })
+  const amount = edit.getByLabel("Current amount")
+  const notes = edit.getByLabel("Notes")
+  const save = edit.getByRole("button", { name: "Save changes" })
+  const cancel = edit.getByRole("button", { name: "Cancel", exact: true })
+  const confirm = page.getByRole("dialog", { name: "Discard unsaved changes?" })
+
+  await openEdit()
+  await cancel.click()
+  await expect(edit).toHaveCount(0)
+  await expect(confirm).toHaveCount(0)
+  await openEdit()
+  await notes.fill("Edited note")
+  await notes.fill(obligation.notes ?? "")
+  await edit.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(edit).toHaveCount(0)
+  await expect(confirm).toHaveCount(0)
+
+  await openEdit()
+  await amount.fill("130.50")
+  await amount.press("Escape")
+  await confirm.getByRole("button", { name: "Keep editing" }).click()
+  await expect(amount).toBeFocused()
+  await expect(amount).toHaveValue("130.50")
+  await cancel.click()
+  await confirm.getByRole("button", { name: "Discard changes" }).click()
+  await expect(edit).toHaveCount(0)
+  expect(mutations).toEqual([])
+
+  await openEdit()
+  await expect(amount).toHaveValue("125.00")
+  await amount.fill("130.50")
+  await save.click()
+  await expect.poll(() => attempts).toBe(1)
+  await expect(amount).toBeDisabled()
+  await expect(notes).toBeDisabled()
+  release()
+  await expect(save).toBeEnabled()
+  await expect(notes).toBeEnabled()
+  await expect(amount).toHaveValue("130.50")
+  await save.click()
+  await expect(edit).toHaveCount(0)
+  await expect(confirm).toHaveCount(0)
+  await expect(
+    details
+      .getByRole("region", { name: "Payment summary" })
+      .getByText("130.50 PLN", { exact: true }),
+  ).toBeVisible()
+  expect(mutations).toHaveLength(1)
 })
 
 test("an invalid number cannot erase the stored amount in edit", async ({

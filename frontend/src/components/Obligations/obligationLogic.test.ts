@@ -62,6 +62,14 @@ describe("billing periods", () => {
     })
   })
 
+  test("preserves early years and caps late dates at the API boundary", () => {
+    expect(dueDateRange(5, 1).min).toBe("0005-01-01")
+    expect(dueDateRange(9999, 12)).toEqual({
+      min: "9999-12-01",
+      max: "9999-12-31",
+    })
+  })
+
   test("round-trips month input without timezone conversion", () => {
     expect(parseMonthInput("2026-01")).toEqual({ year: "2026", month: "1" })
     expect(monthInputValue("2026", "1")).toBe("2026-01")

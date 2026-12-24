@@ -10,11 +10,10 @@ import { EditCategoryDialog } from "./EditCategoryDialog"
 
 type Props = Pick<
   Parameters<typeof EditCategoryDialog>[0],
-  "ledgerId" | "groups"
+  "ledgerId" | "groups" | "open" | "onOpenChange"
 > & {
   category: CategoryPublic
   canEdit: boolean
-  demoPreview?: boolean
 }
 
 export function CategoryPaymentAction({
@@ -22,7 +21,8 @@ export function CategoryPaymentAction({
   groups,
   category,
   canEdit,
-  demoPreview = false,
+  open,
+  onOpenChange,
 }: Props) {
   const { t } = useTranslation(["app"])
   if (!category.is_active) return null
@@ -34,14 +34,11 @@ export function CategoryPaymentAction({
         <Link
           to="/ledgers/$ledgerId"
           params={{ ledgerId }}
-          search={{
-            ...firstScheduledPaymentSearch(
-              category.code,
-              period,
-              demoPreview || category.data_source_policy === "automatic",
-            ),
-            ...(demoPreview ? { setupPreview: true } : {}),
-          }}
+          search={firstScheduledPaymentSearch(
+            category.code,
+            period,
+            category.data_source_policy === "automatic",
+          )}
           aria-label={t("app:categories.first_payment_for", {
             name: category.name,
           })}
@@ -58,6 +55,8 @@ export function CategoryPaymentAction({
       ledgerId={ledgerId}
       groups={groups}
       category={category}
+      open={open}
+      onOpenChange={onOpenChange}
       trigger={
         <Button
           variant="outline"

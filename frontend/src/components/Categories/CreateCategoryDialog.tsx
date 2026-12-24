@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useFormDialogDismissal } from "@/components/ui/use-form-dialog-dismissal"
 import {
   assignCategoryCounterparty,
   type CounterpartySummary,
@@ -57,10 +58,18 @@ export function CreateCategoryDialog({
   ledgerId,
   groups,
   onCreated,
+  triggerLabel,
+  initialGroupId = "",
+  open: controlledOpen,
+  onOpenChange,
 }: {
   ledgerId: string
   groups: { id: string; name: string; is_active: boolean }[]
   onCreated?: (category: CategoryPublic) => void
+  triggerLabel?: string
+  initialGroupId?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   useTranslation()
 
@@ -68,7 +77,9 @@ export function CreateCategoryDialog({
     queryKey: ["ledger", ledgerId],
     queryFn: () => LedgersService.readLedger({ ledgerId }),
   })
-  const [open, setOpen] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = controlledOpen ?? localOpen
+  const setOpen = onOpenChange ?? setLocalOpen
   const [counterparty, setCounterparty] = useState<CounterpartySummary | null>(
     null,
   )
@@ -78,7 +89,7 @@ export function CreateCategoryDialog({
   const form = useForm<CategoryFormData>({
     resolver: zodResolver(categorySchema),
     defaultValues: {
-      category_group_id: "",
+      category_group_id: initialGroupId,
       name: "",
       description: "",
       code: "",
@@ -94,6 +105,15 @@ export function CreateCategoryDialog({
     if (!open)
       form.resetField("currency", { defaultValue: ledger.default_currency })
   }, [open, ledger.default_currency, form])
+  useEffect(() => {
+    const groupId = form.getValues("category_group_id")
+    if (
+      groupId &&
+      !groups.some((group) => group.is_active && group.id === groupId)
+    ) {
+      form.resetField("category_group_id", { defaultValue: "" })
+    }
+  }, [form, groups])
   const mutation = useMutation({
     mutationFn: async (data: CategoryCreate) => {
       const created = await CategoriesService.createCategory({
@@ -126,12 +146,25 @@ export function CreateCategoryDialog({
     onError: handleError.bind(showErrorToast),
   })
 
+  const { requestClose, confirmation } = useFormDialogDismissal({
+    dirty: form.formState.isDirty || counterparty !== null,
+    saving: mutation.isPending,
+    close: () => {
+      form.reset()
+      setCounterparty(null)
+      setOpen(false)
+    },
+  })
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (next ? setOpen(true) : requestClose())}
+    >
       <DialogTrigger asChild>
         <Button disabled={activeGroups.length === 0}>
           <Plus />
-          {i18n.t("app:categories.new_category")}
+          {triggerLabel ?? i18n.t("app:categories.new_category")}
         </Button>
       </DialogTrigger>
       <Form {...form}>
@@ -175,8 +208,12 @@ export function CreateCategoryDialog({
                           (!form.getValues("recurrence_interval") ||
                             !form.getValues("recurrence_unit"))
                         ) {
-                          form.setValue("recurrence_interval", 1)
-                          form.setValue("recurrence_unit", "month")
+                          form.setValue("recurrence_interval", 1, {
+                            shouldDirty: true,
+                          })
+                          form.setValue("recurrence_unit", "month", {
+                            shouldDirty: true,
+                          })
                         }
                       }}
                       value={field.value}
@@ -217,17 +254,33 @@ export function CreateCategoryDialog({
                   control={form.control}
                   onPresetChange={(preset) => {
                     if (preset === "monthly") {
-                      form.setValue("recurrence_interval", 1)
-                      form.setValue("recurrence_unit", "month")
+                      form.setValue("recurrence_interval", 1, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "month", {
+                        shouldDirty: true,
+                      })
                     } else if (preset === "every-two-months") {
-                      form.setValue("recurrence_interval", 2)
-                      form.setValue("recurrence_unit", "month")
+                      form.setValue("recurrence_interval", 2, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "month", {
+                        shouldDirty: true,
+                      })
                     } else if (preset === "yearly") {
-                      form.setValue("recurrence_interval", 1)
-                      form.setValue("recurrence_unit", "year")
+                      form.setValue("recurrence_interval", 1, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "year", {
+                        shouldDirty: true,
+                      })
                     } else {
-                      form.setValue("recurrence_interval", 3)
-                      form.setValue("recurrence_unit", "month")
+                      form.setValue("recurrence_interval", 3, {
+                        shouldDirty: true,
+                      })
+                      form.setValue("recurrence_unit", "month", {
+                        shouldDirty: true,
+                      })
                     }
                   }}
                 />
@@ -334,6 +387,7 @@ export function CreateCategoryDialog({
           </CategoryFormLayout>
         </FormDialog>
       </Form>
+      {confirmation}
     </Dialog>
   )
 }

@@ -1,4 +1,9 @@
 {
+  "date_input_selection": "Selected: {{selection}}",
+  "date_input_native_hint": "Use the order shown in the field or choose from the calendar.",
+  "date_input_text_hint": "Enter year, month and day (YYYY-MM-DD).",
+  "month_input_text_hint": "Enter year and month (YYYY-MM).",
+  "discard_form_description": "Your changes to this form will be lost.",
   "close": "Close",
   "pagination": "pagination",
   "go_to_previous_page": "Go to previous page",

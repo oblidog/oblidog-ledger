@@ -64,7 +64,7 @@
         "currency": "PLN",
         "confirmed_label": "45.00 PLN confirmed subtotal",
         "unconfirmed_label": "85.00 PLN estimated/unconfirmed subtotal",
-        "detail": "Partial amounts · 1 unknown amount · 2 estimated/unconfirmed amounts"
+        "detail": "1 unknown amount · 2 estimated/unconfirmed amounts"
       },
       {
         "currency": "Currency not specified",

@@ -13,9 +13,11 @@ export type ActiveFilter = {
 export function ActiveFilterBadges({
   filters,
   onClearAll,
+  groupLabel,
 }: {
   filters: ActiveFilter[]
   onClearAll?: () => void
+  groupLabel?: string
 }) {
   useTranslation()
 
@@ -26,7 +28,7 @@ export function ActiveFilterBadges({
   return (
     <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
       <legend className="sr-only">
-        {i18n.t("app:filters.active_filters")}
+        {groupLabel ?? i18n.t("app:filters.active_filters")}
       </legend>
       {filters.map((filter) => (
         <Badge

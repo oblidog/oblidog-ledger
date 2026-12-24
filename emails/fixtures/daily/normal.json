@@ -101,13 +101,13 @@
         "currency": "EUR",
         "confirmed_label": null,
         "unconfirmed_label": "24.90 EUR estimated/unconfirmed subtotal",
-        "detail": "Partial amounts · 1 estimated/unconfirmed amount"
+        "detail": "1 estimated/unconfirmed amount"
       },
       {
         "currency": "PLN",
         "confirmed_label": "458.50 PLN confirmed subtotal",
         "unconfirmed_label": null,
-        "detail": "Partial amounts · 1 unknown amount"
+        "detail": "1 unknown amount"
       }
     ]
   },

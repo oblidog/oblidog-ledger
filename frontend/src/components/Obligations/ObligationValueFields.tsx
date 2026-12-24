@@ -1,8 +1,9 @@
-import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { NativeDateInput } from "@/components/ui/native-date-input"
 import { i18n } from "@/i18n"
+import { formatDate } from "@/i18n/format"
 import { ObligationFieldError } from "./ObligationFieldError"
 
 type ValueFieldsProps = {
@@ -91,7 +92,7 @@ export function ObligationIssueDateField({
       <Label htmlFor={`${idPrefix}-issue-date`}>
         {i18n.t("app:obligations.issue_date")}
       </Label>
-      <Input
+      <NativeDateInput
         id={`${idPrefix}-issue-date`}
         type="date"
         aria-invalid={!!issueDateError}
@@ -117,9 +118,8 @@ export function ObligationDueDateField({
   dueDate,
   setDueDate,
   dueDateLimits,
+  showRange = true,
   dueDateError,
-  children,
-  describedBy,
 }: Pick<
   ValueFieldsProps,
   | "idPrefix"
@@ -129,19 +129,22 @@ export function ObligationDueDateField({
   | "setDueDate"
   | "dueDateLimits"
   | "dueDateError"
-> & { children?: ReactNode; describedBy?: string }) {
+> & { showRange?: boolean }) {
   useTranslation()
   return (
     <div className="space-y-2">
       <Label htmlFor={`${idPrefix}-due-date`} required={dataReady}>
         {i18n.t("app:obligations.due_date")}
       </Label>
-      <Input
+      <NativeDateInput
         id={`${idPrefix}-due-date`}
         type="date"
         aria-invalid={!!dueDateError}
         aria-describedby={
-          [describedBy, dueDateError ? `${idPrefix}-due-date-error` : undefined]
+          [
+            `${idPrefix}-due-date-range`,
+            dueDateError ? `${idPrefix}-due-date-error` : undefined,
+          ]
             .filter(Boolean)
             .join(" ") || undefined
         }
@@ -155,12 +158,35 @@ export function ObligationDueDateField({
         value={dueDate}
         onChange={(event) => setDueDate(event.target.value)}
       />
-      {children}
+      {showRange && (
+        <ObligationDueDateRange
+          idPrefix={idPrefix}
+          dueDateLimits={dueDateLimits}
+        />
+      )}
       <ObligationFieldError
         id={`${idPrefix}-due-date-error`}
         message={dueDateError}
       />
     </div>
+  )
+}
+
+export function ObligationDueDateRange({
+  idPrefix,
+  dueDateLimits,
+}: Pick<ValueFieldsProps, "idPrefix" | "dueDateLimits">) {
+  useTranslation()
+  return (
+    <p
+      id={`${idPrefix}-due-date-range`}
+      className="text-xs text-muted-foreground"
+    >
+      {i18n.t("app:obligations.due_date_range", {
+        min: formatDate(dueDateLimits.min, { dateStyle: "long" }),
+        max: formatDate(dueDateLimits.max, { dateStyle: "long" }),
+      })}
+    </p>
   )
 }
 
@@ -188,25 +214,5 @@ export function ObligationNotesField({
         onChange={(event) => setNotes(event.target.value)}
       />
     </div>
-  )
-}
-
-export function ObligationValueFields(props: ValueFieldsProps) {
-  useTranslation()
-  const { dueDateLimits } = props
-  return (
-    <>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <ObligationAmountField {...props} />
-        <ObligationIssueDateField {...props} />
-        <ObligationDueDateField {...props}>
-          <p className="text-muted-foreground text-xs">
-            {i18n.t("app:obligations.between")} {dueDateLimits.min}{" "}
-            {i18n.t("app:obligations.and")} {dueDateLimits.max}
-          </p>
-        </ObligationDueDateField>
-      </div>
-      <ObligationNotesField {...props} />
-    </>
   )
 }

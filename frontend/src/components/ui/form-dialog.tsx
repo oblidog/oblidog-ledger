@@ -26,6 +26,7 @@ type FormDialogProps = Pick<
   description: string
   width?: keyof typeof widths
   onSubmit?: ComponentProps<"form">["onSubmit"]
+  noValidate?: boolean
   feedback?: ReactNode
   action: ReactNode
   children: ReactNode
@@ -37,6 +38,7 @@ export function FormDialog({
   width = "compact",
   onCloseAutoFocus,
   onSubmit,
+  noValidate,
   feedback,
   action,
   children,
@@ -76,7 +78,11 @@ export function FormDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       {onSubmit ? (
-        <form className={containerClassName} onSubmit={onSubmit}>
+        <form
+          className={containerClassName}
+          onSubmit={onSubmit}
+          noValidate={noValidate}
+        >
           {fieldsAndActions}
         </form>
       ) : (

@@ -37,10 +37,26 @@ import { handleError } from "@/utils"
 import { type GroupFormData, groupSchema } from "./categoryForms"
 import { categoryQueryKeys } from "./categoryQueryKeys"
 
-export function CreateGroupDialog({ ledgerId }: { ledgerId: string }) {
+export function CreateGroupDialog({
+  ledgerId,
+  triggerLabel,
+  open: controlledOpen,
+  onOpenChange,
+  onCreated,
+}: {
+  ledgerId: string
+  triggerLabel?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  onCreated?: (
+    group: Awaited<ReturnType<typeof CategoriesService.createCategoryGroup>>,
+  ) => void
+}) {
   useTranslation()
 
-  const [open, setOpen] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = controlledOpen ?? localOpen
+  const setOpen = onOpenChange ?? setLocalOpen
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const form = useForm<GroupFormData>({
@@ -50,10 +66,11 @@ export function CreateGroupDialog({ ledgerId }: { ledgerId: string }) {
   const mutation = useMutation({
     mutationFn: (data: CategoryGroupCreate) =>
       CategoriesService.createCategoryGroup({ ledgerId, requestBody: data }),
-    onSuccess: () => {
+    onSuccess: (group) => {
       showSuccessToast(i18n.t("app:categories.category_group_created"))
       form.reset()
       setOpen(false)
+      onCreated?.(group)
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () =>
@@ -63,11 +80,16 @@ export function CreateGroupDialog({ ledgerId }: { ledgerId: string }) {
   })
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!mutation.isPending) setOpen(next)
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline">
           <FolderPlus />
-          {i18n.t("app:categories.new_group")}
+          {triggerLabel ?? i18n.t("app:categories.new_group")}
         </Button>
       </DialogTrigger>
       <Form {...form}>

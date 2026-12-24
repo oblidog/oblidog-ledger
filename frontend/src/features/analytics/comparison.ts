@@ -2,6 +2,10 @@ import type { ComponentHistoryResponse } from "./componentHistoryApi"
 
 type Total = ComponentHistoryResponse["totals"][number]
 
+function isActual(state: Total["obligation_amount_state"]) {
+  return state === "confirmed" || state === "overridden"
+}
+
 // Keep decimal money exact, including amounts above Number.MAX_SAFE_INTEGER.
 export function costChange(
   previous: Total | undefined,
@@ -10,6 +14,8 @@ export function costChange(
   if (
     !previous ||
     !current ||
+    !isActual(previous.obligation_amount_state) ||
+    !isActual(current.obligation_amount_state) ||
     previous.obligation_amount === null ||
     current.obligation_amount === null ||
     !previous.currency ||

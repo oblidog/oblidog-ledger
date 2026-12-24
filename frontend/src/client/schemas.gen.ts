@@ -1496,6 +1496,16 @@ export const ComponentHistoryTotalPublicSchema = {
             ],
             title: 'Obligation Amount'
         },
+        obligation_amount_state: {
+            anyOf: [
+                {
+                    $ref: '#/components/schemas/ValueState'
+                },
+                {
+                    type: 'null'
+                }
+            ]
+        },
         unpriced_component_count: {
             type: 'integer',
             title: 'Unpriced Component Count',

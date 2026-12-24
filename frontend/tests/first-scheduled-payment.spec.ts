@@ -18,7 +18,7 @@ const category = {
   currency: "PLN",
   is_active: true,
 } satisfies Partial<CategoryPublic>
-const obligation = {
+const obligation: ObligationPublic = {
   id: "first-obligation",
   ledger_id: ledgerId,
   counterparty_id: null,
@@ -44,32 +44,42 @@ const obligation = {
   due_date_source: "automatic",
   due_date_state: "estimated",
   effective_value_source: "automatic",
-} satisfies ObligationPublic
+}
 
 async function mockWorkspace(
   page: Page,
   {
     empty = false,
+    emptyGroups = empty,
+    emptyCategories = empty,
     firstExists = false,
+    initialObligation = obligation,
     racesWithScheduler = false,
     automatic = false,
     firstDueDate = category.first_due_date,
     otherPayments = [] as ObligationPublic[],
     unscheduled = false,
+    manual = false,
     viewer = false,
     demoWrites = undefined as boolean | undefined,
     language = "en",
   } = {},
 ) {
   let ledgers = !empty
-  let groups = !empty
-  let categories = !empty
+  let groups = !emptyGroups
+  const extraCategories: CategoryPublic[] = []
+  let categories = !emptyCategories
   let guideEnabled = true
   let exists = firstExists
-  let savedObligation: ObligationPublic = obligation
+  let savedObligation = initialObligation
+  let secondPayment: ObligationPublic | undefined
   const savedCategory = {
     ...category,
-    data_source_policy: automatic ? "automatic" : category.data_source_policy,
+    data_source_policy: manual
+      ? "manual"
+      : automatic
+        ? "automatic"
+        : category.data_source_policy,
     first_due_date: unscheduled ? null : firstDueDate,
   }
   const submissions: unknown[] = []
@@ -139,7 +149,13 @@ async function mockWorkspace(
     }
     if (path.endsWith("/categories")) {
       if (post) {
-        expect(request.postDataJSON()).toMatchObject({
+        const payload = request.postDataJSON()
+        if (categories) {
+          const created = { ...savedCategory, ...payload, id: payload.code }
+          extraCategories.push(created)
+          return send(created)
+        }
+        expect(payload).toMatchObject({
           category_group_id: group.id,
           first_due_date: category.first_due_date,
           data_source_policy: "hybrid",
@@ -147,13 +163,14 @@ async function mockWorkspace(
         categories = true
         return send(savedCategory)
       }
-      return list(categories ? [savedCategory] : [])
+      return list(categories ? [savedCategory, ...extraCategories] : [])
     }
     if (path === `/api/v1/onboarding/dashboard/${ledgerId}`) {
       return send({
-        completed: exists,
+        completed: exists && !manual,
+        has_obligations: exists || otherPayments.length > 0,
         payment:
-          categories && !exists && !unscheduled
+          categories && !exists && !unscheduled && !manual
             ? {
                 category_code: category.code,
                 period: obligation.period,
@@ -206,20 +223,34 @@ async function mockWorkspace(
       if (!post) {
         const year = searchParams.get("year")
         const month = searchParams.get("month")
-        const payments = exists
-          ? [...otherPayments, savedObligation]
-          : otherPayments
+        const categoryCode = searchParams.get("category_code")
+        const payments = [...otherPayments]
+        if (exists) payments.push(savedObligation)
+        if (secondPayment) payments.push(secondPayment)
         return list(
           payments
             .filter(
-              ({ period }) =>
+              ({ period, category_code }) =>
                 (!year || period.year === Number(year)) &&
-                (!month || period.month === Number(month)),
+                (!month || period.month === Number(month)) &&
+                (!categoryCode || category_code === categoryCode),
             )
             .sort((a, b) => b.key.localeCompare(a.key)),
         )
       }
-      submissions.push(request.postDataJSON())
+      const payload = request.postDataJSON()
+      submissions.push(payload)
+      if (payload.category_code === "PHON") {
+        secondPayment = {
+          ...obligation,
+          id: "phone-payment",
+          category_id: "PHON",
+          category_code: "PHON",
+          key: "PHON-2026-11",
+          name: "Phone bill",
+        }
+        return send(secondPayment)
+      }
       exists = true
       if (racesWithScheduler) return send({ code: "obligation_conflict" }, 409)
       return send(savedObligation)
@@ -237,20 +268,51 @@ async function mockWorkspace(
       }
       return send(savedObligation)
     }
+    if (path.endsWith("/obligations/PHON-2026-11")) {
+      return secondPayment
+        ? send(secondPayment)
+        : send({ code: "obligation_not_found" }, 404)
+    }
     if (path.includes("/onboarding")) return send({ dismissed: true })
     return list([])
   })
   return submissions
 }
 
+async function viewCategoryObligations(page: Page) {
+  await page
+    .getByRole("button", { name: `More actions for ${category.name}` })
+    .click()
+  await page.getByRole("menuitem", { name: "View obligations" }).click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === ledgerPath &&
+      url.searchParams.get("category") === category.code &&
+      url.searchParams.get("period") === "all" &&
+      url.searchParams.get("lifecycle") === "" &&
+      !url.searchParams.has("firstPayment"),
+  )
+}
+
+async function openSavedPayment(page: Page) {
+  const row = page
+    .getByTestId(/obligation-(row|card)$/)
+    .filter({ hasText: obligation.key })
+  await row.getByText(category.name, { exact: true }).click()
+  await expect(
+    page.getByRole("dialog").getByRole("heading", { name: category.name }),
+  ).toBeVisible()
+}
+
 test("creates the first recurring payment through the ordinary forms and reopens it", async ({
   page,
 }) => {
   test.slow()
+  await page.setViewportSize({ width: 390, height: 844 })
   const submissions = await mockWorkspace(page, { empty: true })
   await page.goto("/")
   const guide = page.getByRole("region", {
-    name: "Add your first recurring payment",
+    name: "Add your first bill",
   })
   const dialog = page.getByRole("dialog")
   await expect(
@@ -261,17 +323,21 @@ test("creates the first recurring payment through the ordinary forms and reopens
   await dialog
     .getByRole("button", { name: "Create ledger", exact: true })
     .click()
-  await guide.getByRole("link", { name: "Open categories" }).click()
-  await expect(page.getByText(/A category needs an active group/)).toBeVisible()
-  await page.getByRole("button", { name: "New group", exact: true }).click()
+  await guide.getByRole("button", { name: "Add your first bill" }).click()
+  await expect(
+    dialog.getByRole("heading", { name: "Create category group" }),
+  ).toBeVisible()
   await dialog.getByLabel("Name", { exact: true }).fill(group.name)
   await dialog
     .getByRole("button", { name: "Create group", exact: true })
     .click()
 
-  await page.getByRole("button", { name: "New category", exact: true }).click()
-  await dialog.getByLabel("Group", { exact: true }).click()
-  await page.getByRole("option", { name: group.name }).click()
+  await expect(
+    dialog.getByRole("heading", { name: "Create category" }),
+  ).toBeVisible()
+  await expect(dialog.getByLabel("Group", { exact: true })).toContainText(
+    group.name,
+  )
   await dialog.getByLabel("Name", { exact: true }).fill(category.name)
   await dialog.getByLabel("Code", { exact: true }).fill(category.code)
   await dialog.getByLabel("First payment due").fill(category.first_due_date)
@@ -280,9 +346,13 @@ test("creates the first recurring payment through the ordinary forms and reopens
     .getByRole("button", { name: "Create category", exact: true })
     .click()
 
-  await expect(page.getByText(`Next step for ${category.name}`)).toBeVisible()
-  await page.goto("/")
-  await guide.getByRole("link", { name: "Open first payment" }).click()
+  await expect(
+    guide.getByRole("link", { name: `First payment for ${category.name}` }),
+  ).toBeVisible()
+  await page.reload()
+  await guide
+    .getByRole("link", { name: `First payment for ${category.name}` })
+    .click()
   await expect(dialog.getByLabel("Category", { exact: true })).toHaveValue(
     category.code,
   )
@@ -307,30 +377,159 @@ test("creates the first recurring payment through the ordinary forms and reopens
   ])
 
   await page.goto(`${ledgerPath}/categories`)
-  await page
-    .getByRole("link", { name: `First payment for ${category.name}` })
-    .click()
   await expect(
-    dialog.getByRole("heading", { name: category.name }),
-  ).toBeVisible()
+    page.getByRole("link", { name: /First payment for/ }),
+  ).toHaveCount(0)
+  await viewCategoryObligations(page)
+  await expect(dialog).toHaveCount(0)
   await page.reload()
+  await openSavedPayment(page)
   await expect(
     dialog.getByRole("heading", { name: category.name }),
   ).toBeVisible()
   expect(submissions).toHaveLength(1)
 
-  await page.goto("/")
-  const done = page.getByRole("region", {
-    name: "Your recurring payment is set up",
+  const summary = dialog.getByRole("region", { name: "Payment summary" })
+  const dueDate = summary.locator("dl > div").filter({
+    has: page.getByText("Due date", { exact: true }),
   })
+  await expect(dueDate.locator("dd")).toContainText("30 Oct 2026")
+
+  await page.goto("/")
+  await expect(guide).toHaveCount(0)
+
+  await page.goto(`${ledgerPath}/categories`)
+  await page.getByRole("button", { name: "New category", exact: true }).click()
+  await dialog.getByLabel("Group", { exact: true }).click()
+  await page.getByRole("option", { name: group.name }).click()
+  await dialog.getByLabel("Name", { exact: true }).fill("Phone bill")
+  await dialog.getByLabel("Code", { exact: true }).fill("PHON")
+  await dialog.getByLabel("First payment due").fill(category.first_due_date)
+  await dialog
+    .getByRole("button", { name: "Create category", exact: true })
+    .click()
+  await expect(page.getByText("Phone bill", { exact: true })).toBeVisible()
+  await page.getByRole("link", { name: "First payment for Phone bill" }).click()
+  await expect(dialog.getByLabel("Category", { exact: true })).toHaveValue(
+    "PHON",
+  )
+  await dialog
+    .getByRole("button", { name: "Save for completion", exact: true })
+    .click()
   await expect(
-    done.getByRole("link", { name: "Explore integrations" }),
-  ).toHaveAttribute("href", `${ledgerPath}/integrations`)
+    dialog.getByRole("heading", { name: "Phone bill" }),
+  ).toBeVisible()
+  expect(submissions).toHaveLength(2)
+})
+
+test("preserves a dirty category form when another tab completes first-bill setup", async ({
+  page,
+}) => {
+  await mockWorkspace(page, { emptyCategories: true })
+  let otherTabSaved = false
+  await page.route(/\/api\/v1\/onboarding\/dashboard\//, async (route) => {
+    if (!otherTabSaved) return route.fallback()
+    return route.fulfill({
+      json: { completed: true, has_obligations: true, payment: null },
+    })
+  })
+  await page.route(
+    /\/api\/v1\/ledgers\/[^/?]+\/categories(?:\?|$)/,
+    async (route) => {
+      if (!otherTabSaved) return route.fallback()
+      return route.fulfill({ json: { data: [category], count: 1 } })
+    },
+  )
+
+  await page.goto("/")
+  const guide = page.getByRole("region", { name: "Add your first bill" })
+  await guide.getByRole("button", { name: "Add your first bill" }).click()
+  const name = page.getByRole("dialog").getByLabel("Name", { exact: true })
+  await name.fill("Unfinished household bill")
+
+  otherTabSaved = true
+  const refreshed = page.waitForResponse(
+    (response) =>
+      response.url().includes("/onboarding/dashboard/") && response.ok(),
+  )
+  const categoriesRefreshed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `/api/v1${ledgerPath}/categories` &&
+      response.ok(),
+  )
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await Promise.all([refreshed, categoriesRefreshed])
+
+  await expect(name).toHaveValue("Unfinished household bill")
+  await page.keyboard.press("Escape")
+  const confirmation = page.getByRole("dialog", {
+    name: "Discard unsaved changes?",
+  })
+  await confirmation.getByRole("button", { name: "Keep editing" }).click()
+  await expect(name).toHaveValue("Unfinished household bill")
+  await page.keyboard.press("Escape")
+  await confirmation.getByRole("button", { name: "Discard changes" }).click()
+  await expect(guide).toHaveCount(0)
+})
+
+test("removes a newly created group from the first category form when it is archived", async ({
+  page,
+}) => {
+  await mockWorkspace(page, { emptyGroups: true, emptyCategories: true })
+  let archived = false
+  await page.route(
+    /\/api\/v1\/ledgers\/[^/?]+\/category-groups(?:\?|$)/,
+    async (route) => {
+      if (!archived || route.request().method() !== "GET")
+        return route.fallback()
+      return route.fulfill({ json: { data: [], count: 0 } })
+    },
+  )
+
+  await page.goto("/")
+  const guide = page.getByRole("region", { name: "Add your first bill" })
+  await guide.getByRole("button", { name: "Add your first bill" }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Name", { exact: true }).fill(group.name)
+  const savedGroups = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+        `/api/v1${ledgerPath}/category-groups` &&
+      response.request().method() === "GET" &&
+      response.ok(),
+  )
+  await dialog
+    .getByRole("button", { name: "Create group", exact: true })
+    .click()
+  await savedGroups
+  const groupField = dialog.getByRole("combobox", {
+    name: "Group",
+    exact: true,
+  })
+  await expect(groupField).toContainText(group.name)
+  await dialog.getByLabel("Name", { exact: true }).fill("Unfinished bill")
+
+  archived = true
+  const groupsRefreshed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+        `/api/v1${ledgerPath}/category-groups` && response.ok(),
+  )
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await groupsRefreshed
+  await expect(groupField).toContainText("Choose a group")
+  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue(
+    "Unfinished bill",
+  )
+  await page.keyboard.press("Escape")
+  await page
+    .getByRole("dialog", { name: "Discard unsaved changes?" })
+    .getByRole("button", { name: "Discard changes" })
+    .click()
+  await guide.getByRole("button", { name: "Add your first bill" }).click()
   await expect(
-    page.getByRole("link", { name: "Open first payment" }),
-  ).toHaveCount(0)
-  await page.reload()
-  await expect(done).toHaveCount(0)
+    dialog.getByRole("heading", { name: "Create category group" }),
+  ).toBeVisible()
 })
 
 test("keeps the empty ledger action when the guide is disabled and restores it from the profile", async ({
@@ -363,7 +562,7 @@ test("keeps the empty ledger action when the guide is disabled and restores it f
     .click()
   await expect(dialog).toHaveCount(0)
   const guide = page.getByRole("region", {
-    name: "Add your first recurring payment",
+    name: "Add your first bill",
   })
   await expect(guide).toHaveCount(0)
   await expect(
@@ -377,85 +576,77 @@ test("keeps the empty ledger action when the guide is disabled and restores it f
   await expect(preference).toBeChecked()
   await page.goto("/")
   await expect(
-    guide.getByRole("link", { name: "Open categories" }),
+    guide.getByRole("button", { name: "Add your first bill" }),
   ).toBeVisible()
 })
 
-test("forgets a started guide when it is turned off", async ({ page }) => {
-  await mockWorkspace(page)
-  await page.goto("/")
-  await page.getByRole("link", { name: "Open first payment" }).click()
-  const dialog = page.getByRole("dialog")
-  await expect(dialog).toBeVisible()
+for (const manual of [true, false]) {
+  test(`omits first-bill help when a ${manual ? "manual" : "recurring"} bill already exists`, async ({
+    page,
+  }) => {
+    await mockWorkspace(page, { firstExists: true, manual })
+    const setup = page.waitForResponse(
+      (response) =>
+        response.url().includes("/onboarding/dashboard/") && response.ok(),
+    )
+    await page.goto("/")
+    await setup
+    await expect(
+      page.getByRole("heading", { name: "Dashboard", exact: true }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole("region", { name: "Add your first bill" }),
+    ).toHaveCount(0)
+  })
+}
 
+test("shows the first automatic billing period without starting a creation form", async ({
+  page,
+}) => {
+  const submissions = await mockWorkspace(page, { automatic: true })
   await page.goto("/")
-  const menu = page.getByRole("button", { name: "Setup guide options" })
-  await menu.click()
-  await page.getByRole("menuitem", { name: "Turn off setup guide" }).click()
-  await expect(menu).toHaveCount(0)
-
-  await page.goto(`${ledgerPath}/categories`)
-  await page
+  const guide = page.getByRole("region", { name: "Add your first bill" })
+  await expect(
+    guide.getByText(/The first scheduled billing month is November 2026/),
+  ).toBeVisible()
+  await guide
     .getByRole("link", { name: `First payment for ${category.name}` })
     .click()
-  await dialog
-    .getByRole("button", { name: "Save for completion", exact: true })
-    .click()
   await expect(
-    dialog.getByRole("heading", { name: category.name }),
+    page.getByText(/The first scheduled billing month is November 2026/),
   ).toBeVisible()
-
-  await page.goto("/settings")
-  const preference = page.getByRole("checkbox", { name: "Setup guide" })
-  await expect(preference).not.toBeChecked()
-  await preference.click()
-  await expect(preference).toBeChecked()
-
-  const setup = page.waitForResponse(
-    (response) =>
-      response.url().includes("/onboarding/dashboard/") && response.ok(),
-  )
-  await page.goto("/")
-  await setup
-  const startedKey = `oblidog:onboarding:started:owner:${ledgerId}`
-  await expect
-    .poll(() => page.evaluate((key) => sessionStorage.getItem(key), startedKey))
-    .toBeNull()
-  await expect(
-    page.getByRole("heading", { name: "Your recurring payment is set up" }),
-  ).toHaveCount(0)
-})
-
-test("omits the guide for an already configured ledger", async ({ page }) => {
-  await mockWorkspace(page, { firstExists: true })
-  const setup = page.waitForResponse(
-    (response) =>
-      response.url().includes("/onboarding/dashboard/") && response.ok(),
-  )
-  await page.goto("/")
-  await setup
-  await expect(
-    page.getByRole("heading", { name: "Dashboard", exact: true }),
-  ).toBeVisible()
-  await expect(
-    page.getByRole("heading", { name: "Your recurring payment is set up" }),
-  ).toHaveCount(0)
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  expect(submissions).toHaveLength(0)
 })
 
 for (const demoWrites of [true, false]) {
-  test(`dashboard demo guide opens a saved payment with writes ${demoWrites ? "enabled" : "disabled"}`, async ({
+  test(`demo opens the sample payment directly with writes ${demoWrites ? "enabled" : "disabled"}`, async ({
     page,
   }) => {
+    if (demoWrites) await page.setViewportSize({ width: 390, height: 844 })
     await mockWorkspace(page, {
-      automatic: true,
       firstExists: true,
       demoWrites,
+      initialObligation: {
+        ...obligation,
+        current_amount: "89.99",
+        amount_state: "confirmed",
+        amount_source: "manual",
+      },
+      otherPayments: [
+        {
+          ...obligation,
+          id: "planned-payment",
+          key: "INET-2026-12",
+          period: { year: 2026, month: 12 },
+          current_amount: "99.99",
+          amount_state: "estimated",
+        },
+      ],
     })
     const writes: string[] = []
-    const wizardRequests: string[] = []
     page.on("request", (request) => {
       const path = new URL(request.url()).pathname
-      if (path.includes("/api/v1/onboarding")) wizardRequests.push(path)
       if (
         path.includes("/api/v1/") &&
         !["GET", "OPTIONS"].includes(request.method())
@@ -464,59 +655,87 @@ for (const demoWrites of [true, false]) {
       }
     })
     await page.goto("/")
-    const guide = page.getByRole("region", {
-      name: "See how recurring payments work",
-    })
-    await guide.getByRole("link", { name: "Open categories" }).click()
-    await expect(
-      page.getByRole("button", { name: "New category" }),
-    ).toHaveCount(0)
-    await page
-      .getByRole("link", { name: `First payment for ${category.name}` })
-      .click()
+    await page.getByRole("link", { name: "View a sample payment" }).click()
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === ledgerPath &&
+        url.searchParams.get("obligation") === obligation.key &&
+        !url.searchParams.has("setupPreview") &&
+        !url.searchParams.has("firstPayment"),
+    )
     const dialog = page.getByRole("dialog")
     await expect(
       dialog.getByRole("heading", { name: category.name }),
     ).toBeVisible()
     await expect(
       dialog.getByRole("button", { name: "Edit", exact: true }),
-    ).toHaveCount(0)
-    expect(wizardRequests).toEqual([])
+    ).toHaveCount(demoWrites ? 1 : 0)
+
+    for (const search of ["", "?setupPreview=true&q=INET"]) {
+      await page.goto(`${ledgerPath}/categories${search}`)
+      await expect(page).not.toHaveURL(/setupPreview/)
+      if (search) await expect(page).toHaveURL(/q=INET/)
+      const menu = page.getByRole("button", {
+        name: `More actions for ${category.name}`,
+      })
+      await menu.scrollIntoViewIfNeeded()
+      await expect(menu).toBeInViewport({ ratio: 1 })
+      await menu.click()
+      await expect(
+        page.getByRole("menuitem", { name: "View amount history" }),
+      ).toBeVisible()
+      await expect(
+        page.getByRole("menuitem", { name: "Edit category" }),
+      ).toHaveCount(demoWrites ? 1 : 0)
+    }
+    await page.getByRole("menuitem", { name: "View obligations" }).click()
+    await expect(page).toHaveURL(/category=INET/)
+    await expect(page).not.toHaveURL(/setupPreview/)
     expect(writes).toEqual([])
   })
 }
 
-test("demo guide keeps a missing hybrid payment read-only when demo writes are enabled", async ({
+test("omits the demo sample link when no payment is saved", async ({
+  page,
+}) => {
+  await mockWorkspace(page, { demoWrites: true })
+  const sample = page.waitForResponse((response) => {
+    const { pathname, searchParams } = new URL(response.url())
+    return (
+      pathname.replace(/\/$/, "").endsWith(`${ledgerPath}/obligations`) &&
+      !searchParams.has("year") &&
+      !searchParams.has("month") &&
+      !searchParams.has("due_from")
+    )
+  })
+  await page.goto("/")
+  await sample
+  await expect(
+    page.getByRole("link", { name: "View a sample payment" }),
+  ).toHaveCount(0)
+})
+
+test("legacy demo payment links open the normal list without starting payment creation", async ({
   page,
 }) => {
   const submissions = await mockWorkspace(page, { demoWrites: true })
-  await page.goto("/")
-  const guide = page.getByRole("region", {
-    name: "See how recurring payments work",
-  })
-  await guide.getByRole("link", { name: "Open categories" }).click()
-  const firstPayment = page.getByRole("link", {
-    name: `First payment for ${category.name}`,
-  })
-  await expect(
-    page.getByRole("button", { name: /More actions for/ }),
-  ).toHaveCount(0)
-  await firstPayment.click()
-  await expect(
-    page.getByText(/This category has no saved payment to preview/),
-  ).toBeVisible()
-  await expect(page.getByRole("dialog")).toHaveCount(0)
+  const paymentSearch = "year=2026&month=11&category=INET&firstPayment=INET"
+  await page.goto(`${ledgerPath}?${paymentSearch}&setupPreview=true`)
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === ledgerPath &&
+      url.searchParams.get("category") === category.code &&
+      url.searchParams.get("year") === "2026" &&
+      url.searchParams.get("month") === "11" &&
+      !url.searchParams.has("setupPreview") &&
+      !url.searchParams.has("firstPayment"),
+  )
   await expect(
     page.getByRole("button", { name: "New obligation" }),
-  ).toHaveCount(0)
-  await page.getByRole("link", { name: "Open categories" }).click()
-  await expect(firstPayment).toBeVisible()
-  await expect(page.getByRole("button", { name: "New category" })).toHaveCount(
-    0,
-  )
+  ).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 
-  await page.goto(`${ledgerPath}/categories`)
-  await firstPayment.click()
+  await page.goto(`${ledgerPath}?${paymentSearch}`)
   await expect(
     page
       .getByRole("dialog")
@@ -561,23 +780,45 @@ test("opens the obligation if the scheduler creates it before form submission", 
   ).toBeVisible()
 })
 
-for (const [language, label] of [
-  ["pl", "Pierwsza płatność dla kategorii Home internet"],
-  ["de", "Erste Zahlung für Home internet"],
+for (const [language, actions, label] of [
+  ["pl", "Więcej akcji dla Home internet", "Zobacz zobowiązania"],
+  [
+    "de",
+    "Weitere Aktionen für Home internet",
+    "Zahlungsverpflichtungen anzeigen",
+  ],
 ] as const) {
-  test(`${language}: opens a generated payment from the category`, async ({
+  test(`${language}: opens the filtered obligations list from a category`, async ({
     page,
   }) => {
     const submissions = await mockWorkspace(page, {
       firstExists: true,
       automatic: true,
       language,
+      otherPayments: [
+        {
+          ...obligation,
+          id: "another-category-obligation",
+          key: "RENT-2026-11",
+          category_code: "RENT",
+        },
+      ],
     })
     await page.goto(`${ledgerPath}/categories`)
-    await page.getByRole("link", { name: label }).click()
+    await page.getByRole("button", { name: actions }).click()
+    await page.getByRole("menuitem", { name: label }).click()
+    await expect(page).toHaveURL(/category=INET/)
+    await expect(page.getByRole("dialog")).toHaveCount(0)
     await expect(
-      page.getByRole("dialog").getByRole("heading", { name: category.name }),
+      page
+        .getByTestId(/obligation-(row|card)$/)
+        .filter({ hasText: obligation.key }),
     ).toBeVisible()
+    await expect(
+      page
+        .getByTestId(/obligation-(row|card)$/)
+        .filter({ hasText: "RENT-2026-11" }),
+    ).toHaveCount(0)
     expect(submissions).toHaveLength(0)
   })
 }
@@ -604,10 +845,9 @@ test("opens the earliest recorded automatic payment after an ungenerated anchor"
       },
     ],
   })
-  await page.goto(`${ledgerPath}/categories`)
-  await page
-    .getByRole("link", { name: `First payment for ${category.name}` })
-    .click()
+  await page.goto(
+    `${ledgerPath}?period=all&lifecycle=&category=INET&firstPayment=INET`,
+  )
   const dialog = page.getByRole("dialog")
   await expect(
     dialog
@@ -623,20 +863,19 @@ test("opens the earliest recorded automatic payment after an ungenerated anchor"
   expect(submissions).toHaveLength(0)
 })
 
-test("offers schedule setup for a category without a first due date", async ({
+test("keeps schedule setup off the category list for an unscheduled manual category", async ({
   page,
 }) => {
-  await mockWorkspace(page, { unscheduled: true })
+  await mockWorkspace(page, { unscheduled: true, manual: true })
   await page.goto(`${ledgerPath}/categories`)
   await expect(
     page.getByRole("link", { name: /First payment for/ }),
   ).toHaveCount(0)
-  await page
-    .getByRole("button", { name: `Set up schedule for ${category.name}` })
-    .click()
   await expect(
-    page.getByRole("dialog").getByLabel("First payment due"),
-  ).toBeVisible()
+    page.getByRole("button", { name: /Set up schedule/ }),
+  ).toHaveCount(0)
+  await viewCategoryObligations(page)
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
 test("does not offer the creation form to a viewer", async ({ page }) => {
@@ -651,7 +890,7 @@ test("does not offer the creation form to a viewer", async ({ page }) => {
     page.getByRole("heading", { name: "Dashboard", exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByRole("region", { name: "Add your first recurring payment" }),
+    page.getByRole("region", { name: "Add your first bill" }),
   ).toHaveCount(0)
   expect(setupRequests).toEqual([])
   await page.goto(`${ledgerPath}?firstPayment=INET`)

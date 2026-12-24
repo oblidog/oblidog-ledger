@@ -13,6 +13,7 @@ async function api(
   theme = "light",
   amounts: (string | null)[] = ["196.40", "208.75"],
   currencies = ["EUR", "EUR"],
+  lastPeriodWithoutComponents?: "estimated" | "removed",
 ) {
   const historyRequests: URL[] = []
   await page.addInitScript(
@@ -78,7 +79,8 @@ async function api(
         periods.map((period) => ({
           category_id: categoryId,
           period,
-          has_components: true,
+          has_components:
+            !lastPeriodWithoutComponents || period !== periods.at(-1),
         })),
       )
     if (path.endsWith("/component-history")) {
@@ -88,7 +90,17 @@ async function api(
       const shown = periods.filter((p) => p.month <= endMonth).slice(-6)
       const totals = shown.map((period, index) => ({
         period,
-        amount: index === shown.length - 1 ? "8.00" : "7.00",
+        amount:
+          lastPeriodWithoutComponents && period === periods.at(-1)
+            ? null
+            : index === shown.length - 1
+              ? "8.00"
+              : "7.00",
+        obligation_amount_state:
+          lastPeriodWithoutComponents === "estimated" &&
+          period === periods.at(-1)
+            ? "estimated"
+            : "confirmed",
         obligation_amount: index === shown.length - 1 ? amounts[1] : amounts[0],
         currency: index === shown.length - 1 ? currencies[1] : currencies[0],
         unpriced_component_count: 0,
@@ -107,7 +119,12 @@ async function api(
             values: totals.map((t) => ({
               period: t.period,
               amount: t.amount,
-              state: "present",
+              state:
+                t.amount !== null
+                  ? "present"
+                  : lastPeriodWithoutComponents === "removed"
+                    ? "removed"
+                    : "missing",
               label: "Energy charge",
               source: "provider",
               external_id: "technical-123",
@@ -293,6 +310,7 @@ test("informational components have no unknown-amount warning while unknown bill
             period: { year: 2026, month: 10 },
             amount: null,
             obligation_amount: null,
+            obligation_amount_state: "unknown",
             currency: "EUR",
             unpriced_component_count: 1,
           },
@@ -336,4 +354,44 @@ test("informational components have no unknown-amount warning while unknown bill
       .getByTestId("cost-comparison")
       .getByText("Amount unknown", { exact: true }),
   ).toBeVisible()
+})
+
+test("an estimated upcoming bill does not show a cost delta or removed components", async ({
+  page,
+}) => {
+  await api(
+    page,
+    "en",
+    "light",
+    ["208.75", "196.40"],
+    ["EUR", "EUR"],
+    "estimated",
+  )
+  await page.goto(`/ledgers/${ledgerId}/analytics`)
+  const comparison = page.getByTestId("cost-comparison")
+  await expect(comparison).toContainText("Estimated amount:")
+  await expect(comparison).toContainText("196.40")
+  await expect(comparison).not.toContainText("5.92%")
+  const table = page.getByTestId("component-history-table")
+  await expect(table.getByText("No component breakdown recorded")).toBeVisible()
+  await expect(table.getByText("Removed", { exact: true })).toHaveCount(0)
+})
+
+test("shows a removed line when the recorded breakdown is now empty", async ({
+  page,
+}) => {
+  await api(
+    page,
+    "en",
+    "light",
+    ["208.75", "196.40"],
+    ["EUR", "EUR"],
+    "removed",
+  )
+  await page.goto(`/ledgers/${ledgerId}/analytics`)
+  const table = page.getByTestId("component-history-table")
+  await expect(table.getByText("Removed", { exact: true })).toBeVisible()
+  await expect(table.getByText("No component breakdown recorded")).toHaveCount(
+    0,
+  )
 })

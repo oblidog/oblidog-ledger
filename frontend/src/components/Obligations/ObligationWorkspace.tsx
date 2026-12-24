@@ -44,12 +44,10 @@ import { useObligationFilters } from "./useObligationFilters"
 export function ObligationWorkspace({
   ledgerId,
   canEdit,
-  demoPreview,
   defaultLifecycle = "unpaid",
 }: {
   ledgerId: string
   canEdit: boolean
-  demoPreview: boolean
   defaultLifecycle?: LifecycleFilter
 }) {
   useTranslation()
@@ -81,7 +79,7 @@ export function ObligationWorkspace({
   const firstObligation = useFirstScheduledObligation(
     ledgerId,
     firstKey,
-    demoPreview || firstPaymentCategory?.data_source_policy === "automatic"
+    firstPaymentCategory?.data_source_policy === "automatic"
       ? firstPaymentCategory?.code
       : undefined,
   )
@@ -98,8 +96,6 @@ export function ObligationWorkspace({
     !checkingFirstPayment &&
     !firstObligation.isError &&
     !categories.isError
-  const previewWithoutPayment =
-    demoPreview && !firstObligation.isError && !categories.isError
   const firstPaymentDetails =
     !checkingFirstPayment && !categories.isError && !firstObligation.isError
       ? firstObligation.data?.key
@@ -157,21 +153,6 @@ export function ObligationWorkspace({
   const clearFilters = () =>
     update({ periods: [], categoryCode: "", lifecycle: "" })
   const activeFilters: ActiveFilter[] = []
-  for (const selected of periods) {
-    const parsed = parseMonthInput(selected)
-    if (!parsed) continue
-    activeFilters.push({
-      key: `period-${selected}`,
-      label: i18n.t("app:messages.filter_period", {
-        value: formatBillingPeriod({
-          year: Number(parsed.year),
-          month: Number(parsed.month),
-        }),
-      }),
-      onRemove: () =>
-        update({ periods: periods.filter((item) => item !== selected) }),
-    })
-  }
   if (categoryCode) {
     const categoryName =
       categories.data?.data.find((category) => category.code === categoryCode)
@@ -285,26 +266,14 @@ export function ObligationWorkspace({
                   ? "app:obligations.checking_first_payment"
                   : firstObligation.isError || categories.isError
                     ? "app:obligations.could_not_check_first_payment"
-                    : previewWithoutPayment
-                      ? "app:onboarding.demo_payment_unavailable"
-                      : firstPaymentCategory?.data_source_policy ===
-                            "automatic" && firstPeriod
-                        ? "app:obligations.first_automatic_payment_pending"
-                        : "app:obligations.first_payment_unavailable",
+                    : firstPaymentCategory?.data_source_policy ===
+                          "automatic" && firstPeriod
+                      ? "app:obligations.first_automatic_payment_pending"
+                      : "app:obligations.first_payment_unavailable",
+                { period: firstPeriod ? formatBillingPeriod(firstPeriod) : "" },
               )}
             </p>
-            {!checkingFirstPayment && previewWithoutPayment && (
-              <Button asChild variant="outline" size="sm">
-                <Link
-                  to="/ledgers/$ledgerId/categories"
-                  params={{ ledgerId }}
-                  search={{ setupPreview: true }}
-                >
-                  {i18n.t("app:onboarding.open_categories")}
-                </Link>
-              </Button>
-            )}
-            {!checkingFirstPayment && !previewWithoutPayment && (
+            {!checkingFirstPayment && (
               <Button
                 variant="outline"
                 size="sm"

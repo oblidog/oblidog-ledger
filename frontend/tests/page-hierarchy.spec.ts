@@ -158,6 +158,7 @@ test("viewers cannot access System run from ledger tools", async ({
 test("category filters and primary action survive the simpler table", async ({
   page,
 }, info) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
   await workspace(page, "en", "dark")
   await page.goto(`/ledgers/${ledgerId}/categories`)
   await expect(
@@ -205,6 +206,112 @@ test("category filters and primary action survive the simpler table", async ({
   await expect(dialog.getByLabel("Group", { exact: true })).toContainText(
     "Household",
   )
+})
+
+test("narrow categories expose actions and details without horizontal scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await workspace(page, "de", "dark")
+
+  const longName = "Abwasserversorgungsbetriebskostenabrechnung"
+  const longGroup = "Zahlungsverpflichtungsverwaltungskosten"
+  const supplier = "Wasserversorgungsdienstleistungsgesellschaft"
+  const categories = [
+    {
+      ...electricityCategory,
+      name: longName,
+      code: "AQUA",
+      description: "Jährliche Abrechnung",
+      counterparty: {
+        id: "supplier",
+        name: supplier,
+        short_name: null,
+        logo_url: null,
+      },
+    },
+    {
+      ...electricityCategory,
+      id: "phone",
+      name: "Telefon",
+      code: "KOMM",
+      category_group_id: "communications",
+    },
+  ]
+  await page.route(
+    /\/api\/v1\/ledgers\/[^/?]+\/category-groups\/?(?:\?|$)/,
+    (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            { id: "group", name: longGroup, is_active: true },
+            { id: "communications", name: "Kommunikation", is_active: true },
+          ],
+          count: 2,
+        },
+      }),
+  )
+  await page.route(
+    /\/api\/v1\/ledgers\/[^/?]+\/categories\/?(?:\?|$)/,
+    (route) =>
+      route.fulfill({ json: { data: categories, count: categories.length } }),
+  )
+
+  await page.goto(`/ledgers/${ledgerId}/categories`)
+  const list = page.getByRole("list", { name: "Kategorien", exact: true })
+  const rows = list.getByRole("listitem")
+  const water = rows.filter({ hasText: longName })
+  const menu = water.getByRole("button", {
+    name: `Weitere Aktionen für ${longName}`,
+  })
+  await expect(page.getByRole("table")).toHaveCount(0)
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText(longName)
+  await expect(water.getByText(longGroup, { exact: true })).toBeVisible()
+  await expect(water.getByText(supplier, { exact: true })).toBeVisible()
+  await menu.scrollIntoViewIfNeeded()
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  await menu.click()
+  await expect(
+    page.getByRole("menuitem", { name: "Zahlungsverpflichtungen anzeigen" }),
+  ).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  await water.getByText("Details", { exact: true }).click()
+  await expect(water.getByText("AQUA", { exact: true })).toBeVisible()
+  await expect(water.getByText("Jährliche Abrechnung")).toBeVisible()
+  expect(
+    await list.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBe(0)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320)
+
+  await page.getByRole("combobox", { name: "Sortieren nach" }).click()
+  await page.getByRole("option", { name: "Gruppe", exact: true }).click()
+  await expect(rows.first()).toContainText("Telefon")
+  await expect(page).toHaveURL(/sort=group/)
+
+  const group = page.getByRole("combobox", { name: "Gruppe", exact: true })
+  await group.click()
+  await page.getByRole("option", { name: longGroup, exact: true }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(water).toBeVisible()
+  await expect(page).toHaveURL(/group=group/)
+
+  const search = page.getByRole("textbox", {
+    name: "Nach Name oder Code suchen",
+  })
+  await search.fill("KOMM")
+  await expect(rows).toHaveCount(0)
+  await search.fill("AQUA")
+  await expect(water).toBeVisible()
+  await search.fill(longName)
+  await expect(water).toBeVisible()
+  await page.getByRole("combobox", { name: "Status", exact: true }).click()
+  await page.getByRole("option", { name: "Archiviert", exact: true }).click()
+  await expect(rows).toHaveCount(0)
+  await expect(page).toHaveURL(/status=archived/)
 })
 
 test("keeps the category actions menu open while categories refetch", async ({
@@ -281,6 +388,45 @@ test("can reopen category actions after saving a category edit", async ({
   await expect(
     page.getByRole("menuitem", { name: "Edit category" }),
   ).toBeVisible()
+})
+
+test("preserves category edits and skips writes when the saved category changed", async ({
+  page,
+}) => {
+  await workspace(page, "en", "light")
+  const categoriesPath = `/api/v1/ledgers/${ledgerId}/categories`
+  let category = electricityCategory
+  const writes: string[] = []
+  await page.route(`**${categoriesPath}**`, async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path === categoriesPath && request.method() === "GET") {
+      return route.fulfill({ json: { data: [category], count: 1 } })
+    }
+    if (path.startsWith(`${categoriesPath}/`) && request.method() === "PATCH") {
+      writes.push(path)
+      return route.fulfill({ json: category })
+    }
+    return route.fallback()
+  })
+  await page.goto(`/ledgers/${ledgerId}/categories`)
+  await page
+    .getByRole("button", { name: "More actions for Electricity" })
+    .click()
+  await page.getByRole("menuitem", { name: "Edit category" }).click()
+  const dialog = page.getByRole("dialog", { name: "Edit category" })
+  const description = dialog.getByLabel("Description")
+  await description.fill("Keep this draft")
+  category = { ...category, currency: "PLN" }
+
+  const save = dialog.getByRole("button", { name: "Save changes" })
+  await save.click()
+  await expect(dialog.getByRole("alert")).toContainText(
+    "This category changed while you were editing",
+  )
+  await expect(description).toHaveValue("Keep this draft")
+  await expect(save).toBeDisabled()
+  expect(writes).toEqual([])
 })
 
 test("category edit adapts its fields and save action to the viewport", async ({
@@ -480,6 +626,10 @@ for (const viewport of [
     await submit.click()
     await expect(name).toBeFocused()
     await page.keyboard.press("Escape")
+    await page
+      .getByRole("dialog", { name: "Discard unsaved changes?" })
+      .getByRole("button", { name: "Discard changes", exact: true })
+      .click()
     await expect(category).toBeHidden()
     await expect(categoryTrigger).toBeFocused()
   })
@@ -774,4 +924,176 @@ test("starts a fresh manual obligation after a successful save", async ({
       data_ready: false,
     },
   ])
+})
+
+test("protects a manual obligation draft and restores focus after Escape", async ({
+  page,
+}) => {
+  await workspace(page, "en", "light")
+  await page.goto(`/ledgers/${ledgerId}?year=2026&month=10`)
+  const trigger = page.getByRole("button", {
+    name: "New obligation",
+    exact: true,
+  })
+  const form = page.getByRole("dialog", { name: "Create manual obligation" })
+  const confirmation = page.getByRole("dialog", {
+    name: "Discard unsaved changes?",
+  })
+  await trigger.click()
+  await form.getByLabel("Category", { exact: true }).selectOption("ELEC")
+  const amount = form.getByLabel("Current amount")
+  await amount.fill("120")
+  await amount.press("Escape")
+  await expect(confirmation).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(confirmation).toBeHidden()
+  await expect(amount).toBeFocused()
+  await expect(amount).toHaveValue("120")
+
+  await amount.fill("")
+  await form.getByLabel("Category", { exact: true }).selectOption("")
+  await page.keyboard.press("Escape")
+  await expect(form).toBeHidden()
+  await expect(confirmation).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+test.describe("touch dismissal", () => {
+  test.use({ hasTouch: true })
+
+  test("keeps a category draft when a nested picker closes or discard is declined", async ({
+    page,
+  }) => {
+    await workspace(page, "en", "light")
+    await page.goto(`/ledgers/${ledgerId}/categories`)
+    const trigger = page.getByRole("button", {
+      name: "New category",
+      exact: true,
+    })
+    const form = page.getByRole("dialog", {
+      name: "Create category",
+      exact: true,
+    })
+    const confirmation = page.getByRole("dialog", {
+      name: "Discard unsaved changes?",
+    })
+    await trigger.tap()
+    const name = form.getByLabel("Name", { exact: true })
+    await name.fill("Heating")
+    const group = form.getByRole("combobox", { name: "Group", exact: true })
+    await group.tap()
+    await expect(
+      page.getByRole("option", { name: "Household", exact: true }),
+    ).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(form).toBeVisible()
+    await expect(confirmation).toBeHidden()
+
+    await form.getByRole("button", { name: "Cancel", exact: true }).tap()
+    await confirmation
+      .getByRole("button", { name: "Keep editing", exact: true })
+      .tap()
+    await expect(name).toHaveValue("Heating")
+    await form.getByRole("button", { name: "Close", exact: true }).tap()
+    await confirmation
+      .getByRole("button", { name: "Discard changes", exact: true })
+      .tap()
+    await expect(form).toBeHidden()
+
+    await trigger.tap()
+    await expect(name).toHaveValue("")
+  })
+})
+
+test.describe("native date inputs with a different browser locale", () => {
+  test.use({ locale: "en-US", timezoneId: "America/Los_Angeles" })
+
+  test("explains December and May dates in Polish and sends unchanged ISO values", async ({
+    page,
+  }) => {
+    await workspace(page, "pl", "dark")
+    const submissions: unknown[] = []
+    await page.route(/\/obligations\/?(?:\?|$)/, async (route) => {
+      if (route.request().method() !== "POST") return route.fallback()
+      submissions.push(route.request().postDataJSON())
+      return route.fulfill({ json: { key: "ELEC-2026-12" } })
+    })
+    await page.goto(`/ledgers/${ledgerId}?year=2026&month=12`)
+    await page.getByRole("button", { name: "Nowe zobowiązanie" }).click()
+    const dialog = page.getByRole("dialog", {
+      name: "Utwórz ręczne zobowiązanie",
+    })
+    const period = dialog.getByLabel("Okres rozliczeniowy", { exact: true })
+    const issue = dialog.getByLabel("Data wystawienia", { exact: true })
+    const due = dialog.getByLabel("Termin płatności", { exact: true })
+
+    await expect(period).toHaveAttribute("type", "month")
+    await expect(period).toHaveAccessibleDescription(/Wybrano: grudzień 2026/)
+    await expect(issue).toHaveAttribute("type", "date")
+    await expect(issue).toHaveAccessibleDescription(
+      /kolejności widocznej w polu/,
+    )
+    await expect(issue).toHaveCSS("color-scheme", "dark")
+    await expect(period).toHaveCSS("color-scheme", "dark")
+    await dialog.getByLabel("Kategoria", { exact: true }).selectOption("ELEC")
+    const save = dialog.getByRole("button", { name: "Zapisz do uzupełnienia" })
+    // Simulate a browser that exposes the month control as a text field.
+    await period.evaluate((element) => {
+      if (element instanceof HTMLInputElement) element.type = "text"
+    })
+    for (const invalidMonth of ["2026-05-12", "2026-5"]) {
+      await period.fill(invalidMonth)
+      await expect(period).toHaveAttribute("aria-invalid", "true")
+      await expect(save).toBeDisabled()
+    }
+    await period.evaluate((element) => {
+      if (element instanceof HTMLInputElement) element.type = "month"
+    })
+    await period.fill("2026-12")
+    await expect(period).toHaveAttribute("aria-invalid", "false")
+    await issue.fill("2026-05-12")
+    await due.fill("2026-12-05")
+    await expect(issue).toHaveAccessibleDescription("Wybrano: 12 maja 2026")
+    await expect(due).toHaveAccessibleDescription(
+      /od 1 grudnia 2026.*Wybrano: 5 grudnia 2026/,
+    )
+    await expect(due).toHaveAttribute("min", "2026-12-01")
+    await save.click()
+    await expect(dialog).toBeHidden()
+    expect(submissions).toEqual([
+      {
+        category_code: "ELEC",
+        period: { year: 2026, month: 12 },
+        issue_date: "2026-05-12",
+        due_date: "2026-12-05",
+        data_ready: false,
+      },
+    ])
+  })
+
+  test("keeps the light category calendar native and previews the selected ISO date", async ({
+    page,
+  }) => {
+    await workspace(page, "pl", "light")
+    const previews: unknown[] = []
+    await page.route(/\/categories\/schedule-preview(?:\?|$)/, (route) => {
+      previews.push(route.request().postDataJSON())
+      return route.fulfill({
+        json: { due_date: "2026-12-05", scheduled_date: "2026-12-05" },
+      })
+    })
+    await page.goto(`/ledgers/${ledgerId}/categories`)
+    await page.getByRole("button", { name: "Nowa kategoria" }).click()
+    const dialog = page.getByRole("dialog", { name: "Utwórz kategorię" })
+    const due = dialog.getByLabel("Termin pierwszej płatności")
+    await expect(due).toHaveAttribute("type", "date")
+    await expect(due).toHaveCSS("color-scheme", "light")
+    await due.fill("2026-12-05")
+    await expect(due).toHaveAccessibleDescription("Wybrano: 5 grudnia 2026")
+    await expect
+      .poll(() => previews.at(-1))
+      .toMatchObject({
+        first_due_date: "2026-12-05",
+      })
+  })
 })

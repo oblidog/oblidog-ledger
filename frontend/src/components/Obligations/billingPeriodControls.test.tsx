@@ -116,10 +116,24 @@ test.each([1970, 2199, 1969, 2200])(
 test("custom period filter rejects unsupported years", async () => {
   container()
   await act(async () => root!.render(<Filter value={[]} onChange={mock()} />))
+  await act(async () =>
+    browser.document
+      .querySelector('[role="combobox"]')!
+      .dispatchEvent(
+        new browser.KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          bubbles: true,
+        }),
+      ),
+  )
   await act(async () => {
-    const select = browser.document.querySelector("select")!
-    select.value = "custom"
-    select.dispatchEvent(new browser.Event("change", { bubbles: true }))
+    const option = [
+      ...browser.document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ].find(
+      (item) =>
+        item.textContent?.trim() === i18n.t("app:obligations.other_period"),
+    )!
+    option.click()
   })
   const input = browser.document.querySelector<HTMLInputElement>(
     'input[type="month"]',
@@ -137,7 +151,10 @@ test("custom period filter rejects unsupported years", async () => {
     input.dispatchEvent(new browser.Event("change", { bubbles: true }))
     input.dispatchEvent(new browser.KeyboardEvent("keyup", { bubbles: true }))
   })
-  expect(browser.document.querySelector("button")!.disabled).toBe(true)
+  const addMonth = browser.document.querySelector<HTMLButtonElement>(
+    'button[type="submit"]',
+  )
+  expect(addMonth?.disabled).toBe(true)
 })
 
 test.each([
@@ -275,75 +292,86 @@ test.each(["automatic_collection", "scheduled_transfer"] as const)(
   },
 )
 
-test("edit form saves the payment method without resending financial fields", async () => {
-  const { EditObligationDialog } = await import("./EditObligationDialog")
-  const { ObligationsService } = await import("@/client")
-  const update = spyOn(
-    ObligationsService,
-    "updateObligation",
-  ).mockResolvedValue({} as never)
-  const onSuccess = mock()
-  client = new QueryClient()
-  container()
-  await act(async () =>
-    root!.render(
-      <QueryClientProvider client={client!}>
-        <EditObligationDialog
-          ledgerId="ledger"
-          open
-          obligation={
-            {
-              key: "TEST-2026-11",
-              period: { year: 2026, month: 11 },
-              lifecycle: "collecting_data",
-              current_amount: "37",
-              issue_date: null,
-              due_date: "2026-11-24",
-              notes: null,
-              currency: "PLN",
-              payment_execution: null,
-            } as import("@/client").ObligationPublic
-          }
-          onSuccess={onSuccess}
-          onError={mock()}
-          onOpenChange={mock()}
-        />
-      </QueryClientProvider>,
-    ),
-  )
-  const save = () =>
-    [...browser.document.querySelectorAll<HTMLButtonElement>("button")].find(
-      (button) =>
-        button.textContent?.trim() === i18n.t("app:obligations.save_changes"),
-    )!
-  expect(save().disabled).toBe(true)
-  await act(async () =>
-    browser.document
-      .querySelector("#obligation-payment-execution")!
-      .dispatchEvent(
-        new browser.KeyboardEvent("keydown", {
-          key: "ArrowDown",
-          bubbles: true,
-        }),
+test.each([
+  { year: 2026, month: 11, dueDate: "2026-11-24", maxDueDate: "2026-12-09" },
+  { year: 9999, month: 12, dueDate: "9999-12-24", maxDueDate: "9999-12-31" },
+])(
+  "editing a payment method in $year does not resend financial fields",
+  async ({ year, month, dueDate, maxDueDate }) => {
+    const { EditObligationDialog } = await import("./EditObligationDialog")
+    const { ObligationsService } = await import("@/client")
+    const update = spyOn(
+      ObligationsService,
+      "updateObligation",
+    ).mockResolvedValue({} as never)
+    const onSuccess = mock()
+    client = new QueryClient()
+    container()
+    await act(async () =>
+      root!.render(
+        <QueryClientProvider client={client!}>
+          <EditObligationDialog
+            ledgerId="ledger"
+            open
+            obligation={
+              {
+                key: `TEST-${year}-${month}`,
+                period: { year, month },
+                lifecycle: "collecting_data",
+                current_amount: "37",
+                issue_date: null,
+                due_date: dueDate,
+                notes: null,
+                currency: "PLN",
+                payment_execution: null,
+              } as import("@/client").ObligationPublic
+            }
+            onSuccess={onSuccess}
+            onError={mock()}
+            onOpenChange={mock()}
+          />
+        </QueryClientProvider>,
       ),
-  )
-  await act(async () => {
-    const option = [
-      ...browser.document.querySelectorAll<HTMLElement>('[role="option"]'),
-    ].find(
-      (item) =>
-        item.textContent?.trim() ===
-        i18n.t("app:obligations.payment_execution_automatic_collection"),
-    )!
-    option.click()
-  })
-  expect(save().disabled).toBe(false)
-  await act(async () => save().click())
-  expect(update.mock.calls[0][0].requestBody).toEqual({
-    payment_execution: "automatic_collection",
-  })
-  expect(onSuccess).toHaveBeenCalledTimes(1)
-})
+    )
+    expect(
+      browser.document.querySelector<HTMLInputElement>(
+        "#edit-obligation-due-date",
+      )?.max,
+    ).toBe(maxDueDate)
+    const save = () =>
+      [...browser.document.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) =>
+          button.textContent?.trim() === i18n.t("app:obligations.save_changes"),
+      )!
+    expect(save().disabled).toBe(true)
+    await act(async () =>
+      browser.document
+        .querySelector("#obligation-payment-execution")!
+        .dispatchEvent(
+          new browser.KeyboardEvent("keydown", {
+            key: "ArrowDown",
+            bubbles: true,
+          }),
+        ),
+    )
+    await act(async () => {
+      const option = [
+        ...browser.document.querySelectorAll<HTMLElement>('[role="option"]'),
+      ].find(
+        (item) =>
+          item.textContent?.trim() ===
+          i18n.t("app:obligations.payment_execution_automatic_collection"),
+      )!
+      option.click()
+    })
+    expect(save().disabled).toBe(false)
+    await act(async () => save().click())
+    expect(update.mock.calls[0][0].requestBody).toEqual({
+      payment_execution: "automatic_collection",
+    })
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+  },
+)
 
 test("new obligation shows the category default and allows an explicit manual override", async () => {
   const { ObligationsService } = await import("@/client")
