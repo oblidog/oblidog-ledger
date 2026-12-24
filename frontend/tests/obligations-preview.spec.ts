@@ -207,6 +207,13 @@ for (const language of ["en", "pl", "de"]) {
   }
 }
 
+async function choosePeriodOption(page: Page, name: string) {
+  await page
+    .getByRole("combobox", { name: "Billing period", exact: true })
+    .click()
+  await page.getByRole("option", { name, exact: true }).click()
+}
+
 test("searches category names/codes, clears a single period selector, and restores browser history", async ({
   page,
 }) => {
@@ -228,23 +235,22 @@ test("searches category names/codes, clears a single period selector, and restor
     name: "Billing period",
     exact: true,
   })
-  await period.selectOption("all")
-  await page.getByRole("button", { name: "Apply", exact: true }).click()
+  await choosePeriodOption(page, "All periods")
   await expect
     .poll(() => requests[requests.length - 1].searchParams.has("year"))
     .toBe(false)
   await expect(page).toHaveURL(/source=dashboard/)
   expect(new URL(page.url()).hash).toBe("#invoices")
-  await period.selectOption("custom")
+  await choosePeriodOption(page, "Choose another month…")
   await page.getByLabel("Choose month", { exact: true }).fill("2022-03")
-  await page.getByRole("button", { name: "Apply", exact: true }).click()
+  await page.getByRole("button", { name: "Add month", exact: true }).click()
   await expect(
     page.getByRole("button", { name: "Remove filter: Period: March 2022" }),
   ).toBeVisible()
   await expect(page).toHaveURL(/year=2022/)
   await page.getByRole("button", { name: "Clear all", exact: true }).click()
   await expect(page.getByLabel("Lifecycle", { exact: true })).toHaveValue("")
-  await expect(period.locator("option:checked")).toHaveText("All periods")
+  await expect(period).toHaveText("All periods")
   await expect(category).toHaveValue("")
   await page.reload()
   await expect(page.getByLabel("Lifecycle", { exact: true })).toHaveValue("")
@@ -308,11 +314,11 @@ test("combines non-consecutive months and restores the selection on reload and n
   })
 
   await expect(items).toHaveCount(1)
-  await page
-    .getByLabel("Billing period", { exact: true })
-    .selectOption("custom")
+  await choosePeriodOption(page, "Choose another month…")
   await page.getByLabel("Choose month", { exact: true }).fill("2022-03")
-  await page.getByRole("button", { name: "Apply", exact: true }).press("Enter")
+  await page
+    .getByRole("button", { name: "Add month", exact: true })
+    .press("Enter")
   await expect(items).toHaveCount(2)
   await expect(items.first()).toContainText("March electricity")
   await expect(october).toBeVisible()
@@ -351,7 +357,7 @@ test("combines non-consecutive months and restores the selection on reload and n
   expect(url.searchParams.get("lifecycle")).toBe("ready")
 })
 
-test("arrow keys browse preset months without applying the selection", async ({
+test("keyboard browsing applies a preset month only when the option is chosen", async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date("2026-11-10T12:00:00Z"))
@@ -359,28 +365,41 @@ test("arrow keys browse preset months without applying the selection", async ({
   await page.goto(
     `/ledgers/${ledgerId}?year=2026&month=10&category=ELEC&lifecycle=ready`,
   )
-  const period = page.getByLabel("Billing period", { exact: true })
-  const apply = page.getByRole("button", { name: "Apply", exact: true })
+  const period = page.getByRole("combobox", {
+    name: "Billing period",
+    exact: true,
+  })
+  const months = page.getByRole("group", {
+    name: "Selected months",
+    exact: true,
+  })
   await expect(page.getByTestId(/^obligation-(row|card)$/)).toHaveCount(1)
-  await expect(apply).toBeDisabled()
+  await expect(months.getByText("Period: October 2026")).toBeVisible()
   const initialUrl = page.url()
   const requestCount = requests.length
 
   await period.press("ArrowDown")
-  await expect(period).toHaveValue("all")
-  await expect(page).toHaveURL(initialUrl)
-  await period.press("ArrowDown")
-  await expect(period).toHaveValue("2027-11")
+  await expect(page.getByRole("option", { name: "All periods" })).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(
+    page.getByRole("option", { name: "November 2027" }),
+  ).toBeFocused()
   await expect(page).toHaveURL(initialUrl)
   expect(requests).toHaveLength(requestCount)
 
-  await period.press("Tab")
-  await expect(apply).toBeFocused()
-  await apply.press("Enter")
+  await page.keyboard.press("Enter")
   await expect
     .poll(() => requests[requests.length - 1]?.searchParams.getAll("periods"))
     .toEqual(["2026-10", "2027-11"])
+  await expect(months.getByText("Period: November 2027")).toBeVisible()
   await expect(period).toBeFocused()
+
+  await choosePeriodOption(page, "All periods")
+  await expect(months).toHaveCount(0)
+  const url = new URL(page.url())
+  expect(url.searchParams.get("period")).toBe("all")
+  expect(url.searchParams.get("category")).toBe("ELEC")
+  expect(url.searchParams.get("lifecycle")).toBe("ready")
 })
 
 test("an older API response cannot show obligations outside the selected months", async ({
@@ -561,8 +580,12 @@ test("active badges clear individual filters and preserve navigation context", a
   await expect(
     badges.getByText("Status: Unpaid", { exact: true }),
   ).toBeVisible()
+  const months = page.getByRole("group", {
+    name: "Selected months",
+    exact: true,
+  })
   await expect(
-    badges.getByText("Period: October 2026", { exact: true }),
+    months.getByText("Period: October 2026", { exact: true }),
   ).toBeVisible()
   await expect(
     page.getByRole("button", { name: "Clear all", exact: true }),
@@ -580,12 +603,12 @@ test("active badges clear individual filters and preserve navigation context", a
     badges.getByText("Status: Unpaid", { exact: true }),
   ).toBeVisible()
   await expect(
-    badges.getByRole("button", { name: "Remove filter: Period: October 2026" }),
+    months.getByRole("button", { name: "Remove filter: Period: October 2026" }),
   ).toBeVisible()
   await expect
     .poll(() => requests[requests.length - 1].searchParams.has("category_code"))
     .toBe(false)
-  await badges
+  await months
     .getByRole("button", {
       name: "Remove filter: Period: October 2026",
       exact: true,
@@ -595,9 +618,7 @@ test("active badges clear individual filters and preserve navigation context", a
     badges.getByText("Status: Unpaid", { exact: true }),
   ).toBeVisible()
   await expect(
-    page
-      .getByRole("combobox", { name: "Billing period", exact: true })
-      .locator("option:checked"),
+    page.getByRole("combobox", { name: "Billing period", exact: true }),
   ).toHaveText("All periods")
   await expect
     .poll(() => requests[requests.length - 1].searchParams.has("year"))
@@ -635,9 +656,10 @@ test("one clear-all action resets restored badges and the period selector", asyn
     page.getByRole("group", { name: "Active filters", exact: true }),
   ).toHaveCount(0)
   await expect(
-    page
-      .getByRole("combobox", { name: "Billing period", exact: true })
-      .locator("option:checked"),
+    page.getByRole("group", { name: "Selected months" }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole("combobox", { name: "Billing period", exact: true }),
   ).toHaveText("All periods")
   await expect(
     page.getByRole("combobox", { name: "Category", exact: true }),

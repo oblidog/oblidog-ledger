@@ -116,10 +116,24 @@ test.each([1970, 2199, 1969, 2200])(
 test("custom period filter rejects unsupported years", async () => {
   container()
   await act(async () => root!.render(<Filter value={[]} onChange={mock()} />))
+  await act(async () =>
+    browser.document
+      .querySelector('[role="combobox"]')!
+      .dispatchEvent(
+        new browser.KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          bubbles: true,
+        }),
+      ),
+  )
   await act(async () => {
-    const select = browser.document.querySelector("select")!
-    select.value = "custom"
-    select.dispatchEvent(new browser.Event("change", { bubbles: true }))
+    const option = [
+      ...browser.document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ].find(
+      (item) =>
+        item.textContent?.trim() === i18n.t("app:obligations.other_period"),
+    )!
+    option.click()
   })
   const input = browser.document.querySelector<HTMLInputElement>(
     'input[type="month"]',
@@ -137,7 +151,10 @@ test("custom period filter rejects unsupported years", async () => {
     input.dispatchEvent(new browser.Event("change", { bubbles: true }))
     input.dispatchEvent(new browser.KeyboardEvent("keyup", { bubbles: true }))
   })
-  expect(browser.document.querySelector("button")!.disabled).toBe(true)
+  const addMonth = browser.document.querySelector<HTMLButtonElement>(
+    'button[type="submit"]',
+  )
+  expect(addMonth?.disabled).toBe(true)
 })
 
 test.each([

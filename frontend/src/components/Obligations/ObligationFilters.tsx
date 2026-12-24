@@ -1,9 +1,18 @@
 import { Check, X } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { ActiveFilterBadges } from "@/components/ActiveFilterBadges"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { NativeDateInput } from "@/components/ui/native-date-input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { i18n } from "@/i18n"
 import { formatBillingPeriod } from "@/i18n/format"
 import {
@@ -163,6 +172,15 @@ export function CategoryFilter({
   )
 }
 
+function monthLabel(value: string) {
+  const period = parseMonthInput(value)
+  if (!period) return null
+  return formatBillingPeriod({
+    year: Number(period.year),
+    month: Number(period.month),
+  })
+}
+
 export function PeriodFilter({
   value,
   onChange,
@@ -172,9 +190,9 @@ export function PeriodFilter({
 }) {
   useTranslation()
   const id = useId()
-  const selectRef = useRef<HTMLSelectElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const now = new Date()
-  const [selection, setSelection] = useState("")
+  const [customFor, setCustomFor] = useState<string | null>(null)
   const [draft, setDraft] = useState(() =>
     monthInputValue(String(now.getFullYear()), String(now.getMonth() + 1)),
   )
@@ -189,95 +207,130 @@ export function PeriodFilter({
     }),
   ])
   const atLimit = value.length >= maxSelectedPeriods
-  const showCustomMonth = selection === "custom" && !atLimit
-  const pendingMonth = showCustomMonth ? draft : selection
-  const canApply =
-    selection === "all"
-      ? value.length > 0
-      : !atLimit &&
-        parseMonthInput(pendingMonth) !== null &&
-        !value.includes(pendingMonth)
+  const selectionKey = value.join(",")
+  const showCustomMonth = customFor === selectionKey && !atLimit
+  const selectedMonths = value.flatMap((month) => {
+    const label = monthLabel(month)
+    if (!label) return []
+    return [
+      {
+        key: month,
+        label: i18n.t("app:messages.filter_period", { value: label }),
+        onRemove: () => {
+          setCustomFor(null)
+          onChange(value.filter((selected) => selected !== month))
+          trigger.current?.focus()
+        },
+      },
+    ]
+  })
+  const validDraft = parseMonthInput(draft) !== null
+  const canAddDraft = validDraft && !value.includes(draft) && !atLimit
   const allPeriods = i18n.t("app:obligations.all_periods")
-  let prompt = allPeriods
-  if (atLimit) {
-    prompt = i18n.t("app:obligations.period_limit_reached", {
-      count: maxSelectedPeriods,
-    })
-  } else if (value.length > 0) {
-    prompt = i18n.t("app:obligations.add_period")
+  const addMonth = (month: string) => {
+    if (atLimit || !parseMonthInput(month) || value.includes(month)) return
+    setCustomFor(null)
+    onChange([...value, month].sort())
   }
 
   return (
-    <form
-      className="min-w-0 space-y-1.5"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!canApply) return
-        onChange(selection === "all" ? [] : [...value, pendingMonth].sort())
-        setSelection("")
-        selectRef.current?.focus()
-      }}
-    >
+    <div className="min-w-0 space-y-1.5">
       <Label htmlFor={id}>{i18n.t("app:obligations.billing_period")}</Label>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-        <select
-          id={id}
-          ref={selectRef}
-          className={`h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground ${showCustomMonth ? "col-span-2" : ""}`}
-          value={selection}
-          onChange={(event) => setSelection(event.target.value)}
-        >
-          <option value="" disabled>
-            {prompt}
-          </option>
-          {value.length > 0 && <option value="all">{allPeriods}</option>}
+      <Select
+        value=""
+        onValueChange={(month) => {
+          if (month === "all") {
+            setCustomFor(null)
+            onChange([])
+          } else if (month === "custom") {
+            setCustomFor(selectionKey)
+          } else {
+            addMonth(month)
+          }
+        }}
+      >
+        <SelectTrigger id={id} ref={trigger} className="w-full min-w-0">
+          <SelectValue
+            placeholder={
+              atLimit
+                ? i18n.t("app:obligations.period_limit_reached", {
+                    count: maxSelectedPeriods,
+                  })
+                : value.length > 0
+                  ? i18n.t("app:obligations.add_period")
+                  : allPeriods
+            }
+          />
+        </SelectTrigger>
+        <SelectContent>
+          {(value.length > 0 || showCustomMonth) && (
+            <SelectItem value="all">{allPeriods}</SelectItem>
+          )}
           {[...periods]
             .sort()
             .reverse()
-            .map((period) => {
-              const parsed = parseMonthInput(period)
-              if (!parsed) return null
-              const selected = value.includes(period)
+            .map((month) => {
+              const label = monthLabel(month)
+              if (!label) return null
               return (
-                <option
-                  key={period}
-                  value={period}
-                  disabled={atLimit || selected}
+                <SelectItem
+                  key={month}
+                  value={month}
+                  disabled={atLimit || value.includes(month)}
                 >
-                  {selected ? "✓ " : ""}
-                  {formatBillingPeriod({
-                    year: Number(parsed.year),
-                    month: Number(parsed.month),
-                  })}
-                </option>
+                  {label}
+                </SelectItem>
               )
             })}
-          <option value="custom" disabled={atLimit}>
+          <SelectItem value="custom" disabled={atLimit}>
             {i18n.t("app:obligations.other_period")}
-          </option>
-        </select>
-        {showCustomMonth && (
-          <Input
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      <ActiveFilterBadges
+        filters={selectedMonths}
+        groupLabel={i18n.t("app:obligations.selected_months")}
+      />
+      {showCustomMonth && (
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!canAddDraft) return
+            addMonth(draft)
+            trigger.current?.focus()
+          }}
+        >
+          <NativeDateInput
             type="month"
             min={minBillingPeriod}
             max={maxBillingPeriod}
-            aria-invalid={draft !== "" && parseMonthInput(draft) === null}
+            aria-invalid={draft !== "" && !validDraft}
             aria-describedby={`${id}-help`}
             aria-label={i18n.t("app:obligations.choose_month")}
-            className="min-w-0"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />
-        )}
-        <Button type="submit" variant="outline" disabled={!canApply}>
-          {i18n.t("app:obligations.apply_period")}
-        </Button>
-      </div>
-      {showCustomMonth && (
-        <p id={`${id}-help`} className="text-sm text-muted-foreground">
-          {i18n.t("app:obligations.supported_billing_years")}
-        </p>
+          <p id={`${id}-help`} className="text-sm text-muted-foreground">
+            {i18n.t("app:obligations.supported_billing_years")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="outline" disabled={!canAddDraft}>
+              {i18n.t("app:obligations.add_custom_month")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setCustomFor(null)
+                trigger.current?.focus()
+              }}
+            >
+              {i18n.t("common:actions.cancel")}
+            </Button>
+          </div>
+        </form>
       )}
-    </form>
+    </div>
   )
 }
