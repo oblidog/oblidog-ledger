@@ -1,3 +1,9 @@
+## v0.26.7 (2026-12-24)
+
+### Fix
+
+- **security**: patch es-toolkit and domutils Dependabot alerts (#772)
+
 ## v0.26.6 (2026-12-24)
 
 ### Fix
