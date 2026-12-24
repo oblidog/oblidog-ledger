@@ -186,7 +186,7 @@ export function EditObligationDialog({
           </LoadingButton>
         }
       >
-        <div className="space-y-4">
+        <fieldset className="min-w-0 space-y-4" disabled={mutation.isPending}>
           <div className="grid gap-3 sm:grid-cols-2">
             <ObligationAmountField
               idPrefix="edit-obligation"
@@ -237,7 +237,7 @@ export function EditObligationDialog({
               {i18n.t("app:obligations.change_a_field_to_save")}
             </p>
           )}
-        </div>
+        </fieldset>
       </FormDialog>
       {confirmation}
     </Dialog>

@@ -686,10 +686,15 @@ test("edit dismissals protect changes and a failed save keeps the draft open", a
     lifecycle: "collecting_data",
   })
   let attempts = 0
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
   await page.route(`**/obligations/${key}*`, async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback()
     attempts += 1
     if (attempts === 1) {
+      await gate
       await route.fulfill({ status: 500, json: { detail: "Unable to save." } })
       return
     }
@@ -734,7 +739,11 @@ test("edit dismissals protect changes and a failed save keeps the draft open", a
   await amount.fill("130.50")
   await save.click()
   await expect.poll(() => attempts).toBe(1)
+  await expect(amount).toBeDisabled()
+  await expect(notes).toBeDisabled()
+  release()
   await expect(save).toBeEnabled()
+  await expect(notes).toBeEnabled()
   await expect(amount).toHaveValue("130.50")
   await save.click()
   await expect(edit).toHaveCount(0)
