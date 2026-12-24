@@ -944,7 +944,9 @@ test("protects a manual obligation draft and restores focus after Escape", async
   const amount = form.getByLabel("Current amount")
   await amount.fill("120")
   await amount.press("Escape")
-  await expect(confirmation).toBeVisible()
+  await expect(
+    confirmation.getByRole("button", { name: "Keep editing", exact: true }),
+  ).toBeFocused()
   await page.keyboard.press("Escape")
   await expect(confirmation).toBeHidden()
   await expect(amount).toBeFocused()
