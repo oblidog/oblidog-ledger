@@ -191,6 +191,8 @@ export function PeriodFilter({
   useTranslation()
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
+  const customInput = useRef<HTMLInputElement>(null)
+  const focusCustomInput = useRef(false)
   const now = new Date()
   const [customFor, setCustomFor] = useState<string | null>(null)
   const [draft, setDraft] = useState(() =>
@@ -243,6 +245,7 @@ export function PeriodFilter({
             setCustomFor(null)
             onChange([])
           } else if (month === "custom") {
+            focusCustomInput.current = true
             setCustomFor(selectionKey)
           } else {
             addMonth(month)
@@ -262,7 +265,15 @@ export function PeriodFilter({
             }
           />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent
+          onCloseAutoFocus={(event) => {
+            if (!focusCustomInput.current) return
+            focusCustomInput.current = false
+            if (!customInput.current) return
+            event.preventDefault()
+            customInput.current.focus()
+          }}
+        >
           {(value.length > 0 || showCustomMonth) && (
             <SelectItem value="all">{allPeriods}</SelectItem>
           )}
@@ -302,6 +313,7 @@ export function PeriodFilter({
           }}
         >
           <NativeDateInput
+            ref={customInput}
             type="month"
             min={minBillingPeriod}
             max={maxBillingPeriod}

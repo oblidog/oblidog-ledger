@@ -315,7 +315,9 @@ test("combines non-consecutive months and restores the selection on reload and n
 
   await expect(items).toHaveCount(1)
   await choosePeriodOption(page, "Choose another month…")
-  await page.getByLabel("Choose month", { exact: true }).fill("2022-03")
+  const customMonth = page.getByLabel("Choose month", { exact: true })
+  await expect(customMonth).toBeFocused()
+  await customMonth.fill("2022-03")
   await page
     .getByRole("button", { name: "Add month", exact: true })
     .press("Enter")
@@ -935,6 +937,7 @@ for (const theme of ["light", "dark"]) {
       {
         language: "en",
         period: "October 2026",
+        selectedMonths: "Selected months",
         ready: "Ready",
         origin: "Data origin",
         components: "Components",
@@ -946,6 +949,7 @@ for (const theme of ["light", "dark"]) {
       {
         language: "pl",
         period: "październik 2026",
+        selectedMonths: "Wybrane miesiące",
         ready: "Gotowe do opłacenia",
         origin: "Pochodzenie danych",
         components: "Składniki",
@@ -957,6 +961,7 @@ for (const theme of ["light", "dark"]) {
       {
         language: "de",
         period: "Oktober 2026",
+        selectedMonths: "Ausgewählte Monate",
         ready: "Bereit",
         origin: "Datenherkunft",
         components: "Posten",
@@ -992,9 +997,11 @@ for (const theme of ["light", "dark"]) {
       )
       await expect(page.locator("html")).toHaveClass(new RegExp(theme))
       await expect(page).toHaveURL(selectedUrl)
-      await expect(page.locator('option[value="2026-10"]')).toHaveText(
-        `✓ ${labels.period}`,
-      )
+      await expect(
+        page
+          .getByRole("group", { name: labels.selectedMonths })
+          .getByText(labels.period),
+      ).toBeVisible()
       await expect(page.locator('option[value="ready"]')).toHaveText(
         labels.ready,
       )
