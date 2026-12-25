@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table"
-import { ArrowDownUp, Search } from "lucide-react"
+import { ArrowDownUp, FolderPlus, Search, Tags } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -8,6 +8,14 @@ import {
 } from "@/components/Common/DataTable"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Button } from "@/components/ui/button"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -76,7 +84,6 @@ export function CategoryWorkspace({
   )
   const activeGroup = groups.some((group) => group.is_active)
   const activeCategory = categories.some((category) => category.is_active)
-  const firstStep = canEdit && (!activeGroup || !activeCategory)
   const latestCreatedCategory = categories.find(
     (category) => category.id === createdCategoryId,
   )
@@ -151,6 +158,14 @@ export function CategoryWorkspace({
         return result || left.name.localeCompare(right.name)
       })
   }, [categories, groupFilter, groups, query, sortBy, statusFilter, t])
+
+  const showSetup =
+    canEdit &&
+    rows.length === 0 &&
+    groupFilter === FILTER_ALL &&
+    statusFilter === "active" &&
+    !query.trim() &&
+    (!activeGroup || !activeCategory)
 
   const categoryActions = useCallback(
     (category: CategoryRow) => (
@@ -276,41 +291,18 @@ export function CategoryWorkspace({
         actions={
           canEdit && (
             <>
-              {activeGroup && <CreateGroupDialog ledgerId={ledgerId} />}
+              {!showSetup && <CreateGroupDialog ledgerId={ledgerId} />}
               <ManageGroupsDialog
                 ledgerId={ledgerId}
                 groups={groups}
                 categories={categories}
                 onArchive={(groupId) => archiveGroup.mutate(groupId)}
               />
-              {!firstStep && createCategory}
+              {!showSetup && activeGroup && createCategory}
             </>
           )
         }
       />
-      {firstStep && (
-        <div className="space-y-3 rounded-lg border border-dashed p-4">
-          <h2 className="font-semibold">
-            {t(
-              activeGroup
-                ? "app:categories.add_first_category"
-                : "app:categories.add_first_group",
-            )}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t(
-              activeGroup
-                ? "app:categories.first_category_help"
-                : "app:categories.first_group_help",
-            )}
-          </p>
-          {activeGroup ? (
-            createCategory
-          ) : (
-            <CreateGroupDialog ledgerId={ledgerId} />
-          )}
-        </div>
-      )}
       {canEdit &&
         latestCreatedCategory?.is_active &&
         latestCreatedCategory.data_source_policy !== "manual" && (
@@ -382,7 +374,36 @@ export function CategoryWorkspace({
             </SelectContent>
           </Select>
         </div>
-        {isMobile ? (
+        {showSetup ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia aria-hidden="true">
+                {activeGroup ? <Tags /> : <FolderPlus />}
+              </EmptyMedia>
+              <EmptyTitle>
+                {t(
+                  activeGroup
+                    ? "app:categories.add_first_category"
+                    : "app:categories.add_first_group",
+                )}
+              </EmptyTitle>
+              <EmptyDescription>
+                {t(
+                  activeGroup
+                    ? "app:categories.first_category_help"
+                    : "app:categories.first_group_help",
+                )}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              {activeGroup ? (
+                createCategory
+              ) : (
+                <CreateGroupDialog ledgerId={ledgerId} />
+              )}
+            </EmptyContent>
+          </Empty>
+        ) : isMobile ? (
           <>
             <div className="flex items-center justify-between gap-3">
               <label
