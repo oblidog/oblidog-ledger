@@ -162,9 +162,7 @@ export function CategoryWorkspace({
   const showSetup =
     canEdit &&
     rows.length === 0 &&
-    groupFilter === FILTER_ALL &&
     statusFilter === "active" &&
-    !query.trim() &&
     (!activeGroup || !activeCategory)
 
   const categoryActions = useCallback(

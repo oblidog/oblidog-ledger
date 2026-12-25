@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Locator, type Page, test } from "@playwright/test"
 import type { CategoryPublic, ObligationPublic } from "../src/client"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -481,7 +481,26 @@ test("shows setup in the empty results area of obligations and categories", asyn
 
   const empty = page.locator('[data-slot="empty"]')
   const categoryLink = empty.getByRole("link", { name: "Categories" })
+  const expectSetupBelow = async (control: Locator) => {
+    await expect
+      .poll(async () => {
+        const [controlBox, setupBox] = await Promise.all([
+          control.boundingBox(),
+          empty.boundingBox(),
+        ])
+        return (
+          !!controlBox &&
+          !!setupBox &&
+          setupBox.y >= controlBox.y + controlBox.height
+        )
+      })
+      .toBe(true)
+  }
   await expect(empty.getByRole("heading")).toHaveText("Add your first category")
+  await expectSetupBelow(page.getByRole("button", { name: "Clear all" }))
+  await expect(
+    page.getByRole("button", { name: "New obligation", exact: true }),
+  ).toHaveCount(0)
   await expect(
     page.getByText("No obligations match these filters."),
   ).toHaveCount(0)
@@ -491,11 +510,17 @@ test("shows setup in the empty results area of obligations and categories", asyn
   await expect(empty.getByRole("heading")).toHaveText("Create your first group")
   await expect(page.getByText("No results found.")).toHaveCount(0)
   await search.fill("unknown")
-  await expect(empty).toHaveCount(0)
-  await expect(page.getByText("No results found.")).toBeVisible()
+  await expectSetupBelow(
+    page.getByRole("combobox", { name: "Status", exact: true }),
+  )
+  const newGroup = page.getByRole("button", { name: "New group", exact: true })
+  await expect(newGroup).toHaveCount(1)
+  await expect(
+    empty.getByRole("button", { name: "New group", exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText("No results found.")).toHaveCount(0)
 
-  await search.clear()
-  await empty.getByRole("button", { name: "New group", exact: true }).click()
+  await newGroup.click()
   const dialog = page.getByRole("dialog", { name: "Create category group" })
   await dialog.getByLabel("Name", { exact: true }).fill(group.name)
   await dialog

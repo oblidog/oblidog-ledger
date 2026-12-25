@@ -214,7 +214,7 @@ export function ObligationWorkspace({
       <PageHeader
         title={i18n.t("app:obligations.obligations")}
         actions={
-          canEdit ? (
+          canEdit && !needsCategory ? (
             <CreateObligationDialog
               key={canCreateFirstPayment ? firstKey : undefined}
               ledgerId={ledgerId}
