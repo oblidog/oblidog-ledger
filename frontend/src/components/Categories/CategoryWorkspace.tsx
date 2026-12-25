@@ -289,7 +289,9 @@ export function CategoryWorkspace({
         actions={
           canEdit && (
             <>
-              {!showSetup && <CreateGroupDialog ledgerId={ledgerId} />}
+              {(activeGroup || !showSetup) && (
+                <CreateGroupDialog ledgerId={ledgerId} />
+              )}
               <ManageGroupsDialog
                 ledgerId={ledgerId}
                 groups={groups}
