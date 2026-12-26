@@ -14,6 +14,7 @@ import { FormDialog } from "@/components/ui/form-dialog"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { NativeDateInput } from "@/components/ui/native-date-input"
+import { Switch } from "@/components/ui/switch"
 import { useFormDialogDismissal } from "@/components/ui/use-form-dialog-dismissal"
 import { i18n } from "@/i18n"
 import { apiErrorPayload } from "@/i18n/apiErrors"
@@ -421,34 +422,21 @@ export function CreateObligationDialog({
               />
             </div>
           </details>
-          <fieldset
-            className="min-w-0 space-y-2 rounded-md border p-3 sm:col-span-2"
-            aria-describedby="obligation-status-help"
-          >
-            <legend className="px-1 text-sm font-medium">
-              {i18n.t("app:obligations.creation_status")}
-            </legend>
-            <div className="grid gap-1 sm:grid-cols-2">
-              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="obligation-readiness"
-                  checked={!dataReady}
-                  onChange={() => setDataReady(false)}
-                  className="size-4 shrink-0 accent-primary"
-                />
-                {i18n.t("app:obligations.complete_later")}
-              </label>
-              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="obligation-readiness"
-                  checked={dataReady}
-                  onChange={() => setDataReady(true)}
-                  className="size-4 shrink-0 accent-primary"
-                />
-                {i18n.t("domain:lifecycle.ready")}
-              </label>
+          <div className="min-w-0 rounded-md border p-3 sm:col-span-2">
+            <div className="flex items-center justify-between gap-3">
+              <Label
+                htmlFor="obligation-ready"
+                className="min-h-9 flex-1 cursor-pointer"
+              >
+                {i18n.t("app:obligations.ready_to_pay")}
+              </Label>
+              <Switch
+                id="obligation-ready"
+                checked={dataReady}
+                onCheckedChange={setDataReady}
+                disabled={mutation.isPending}
+                aria-describedby="obligation-status-help"
+              />
             </div>
             <p
               id="obligation-status-help"
@@ -460,7 +448,7 @@ export function CreateObligationDialog({
                   : "app:obligations.complete_later_help",
               )}
             </p>
-          </fieldset>
+          </div>
         </div>
       </FormDialog>
       {confirmation}
