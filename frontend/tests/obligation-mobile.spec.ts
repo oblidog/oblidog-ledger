@@ -488,8 +488,11 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
   await expect(saveIncomplete).toBeEnabled()
   await amount.fill("")
   await expect(saveIncomplete).toBeEnabled()
-  await dialog.getByRole("radio", { name: "Ready", exact: true }).check()
-  const submit = dialog.getByRole("button", { name: "Create as ready" })
+  const readiness = dialog.getByRole("switch", { name: "Ready to pay" })
+  await expect(readiness).not.toBeChecked()
+  await readiness.click()
+  await expect(readiness).toBeChecked()
+  const submit = dialog.getByRole("button", { name: "Save as ready" })
   await expect(submit).toBeDisabled()
   await expect(dialog.getByLabel("Current amount")).toHaveAccessibleDescription(
     "Enter an amount.",
