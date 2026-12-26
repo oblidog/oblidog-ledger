@@ -173,6 +173,9 @@ test("category filters and primary action survive the simpler table", async ({
   await expect(
     page.getByRole("cell", { name: "ELEC", exact: true }),
   ).toHaveCount(0)
+  await expect(
+    page.getByText("No results found.", { exact: true }),
+  ).toBeVisible()
   await search.fill("ELEC")
   await expect(
     page.getByRole("cell", { name: "ELEC", exact: true }),

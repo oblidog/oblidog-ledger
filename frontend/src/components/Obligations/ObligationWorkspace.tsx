@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useRouter } from "@tanstack/react-router"
+import { Tags } from "lucide-react"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CategoriesService, type ObligationPublic } from "@/client"
@@ -10,6 +11,14 @@ import {
 import { firstScheduledPeriod } from "@/components/Categories/categoryPresentation"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Button } from "@/components/ui/button"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { Label } from "@/components/ui/label"
 import { useIsMobile } from "@/hooks/useMobile"
 import { i18n } from "@/i18n"
@@ -150,6 +159,11 @@ export function ObligationWorkspace({
     lifecycle,
     periods,
   )
+  const needsCategory =
+    canEdit &&
+    categories.isSuccess &&
+    !categories.data.data.some((category) => category.is_active)
+
   const clearFilters = () =>
     update({ periods: [], categoryCode: "", lifecycle: "" })
   const activeFilters: ActiveFilter[] = []
@@ -200,7 +214,7 @@ export function ObligationWorkspace({
       <PageHeader
         title={i18n.t("app:obligations.obligations")}
         actions={
-          canEdit ? (
+          canEdit && !needsCategory ? (
             <CreateObligationDialog
               key={canCreateFirstPayment ? firstKey : undefined}
               ledgerId={ledgerId}
@@ -241,20 +255,6 @@ export function ObligationWorkspace({
         }
       />
       <div className="mt-6 space-y-4">
-        {canEdit &&
-          categories.isSuccess &&
-          !categories.data.data.some((category) => category.is_active) && (
-            <div className="space-y-3 rounded-lg border border-dashed p-4">
-              <p className="text-sm text-muted-foreground">
-                {i18n.t("app:obligations.first_category_help")}
-              </p>
-              <Button asChild variant="outline">
-                <Link to="/ledgers/$ledgerId/categories" params={{ ledgerId }}>
-                  {i18n.t("app:categories.add_first_category")}
-                </Link>
-              </Button>
-            </div>
-          )}
         {firstPaymentCode && !firstPaymentDetails && !canCreateFirstPayment && (
           <div
             className="flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm"
@@ -361,9 +361,35 @@ export function ObligationWorkspace({
           </div>
         ) : null}
         {!obligations.isError && visibleObligations?.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {i18n.t("app:obligations.no_obligations_match_these_filters")}
-          </p>
+          needsCategory ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia aria-hidden="true">
+                  <Tags />
+                </EmptyMedia>
+                <EmptyTitle>
+                  {i18n.t("app:categories.add_first_category")}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {i18n.t("app:obligations.first_category_help")}
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button asChild>
+                  <Link
+                    to="/ledgers/$ledgerId/categories"
+                    params={{ ledgerId }}
+                  >
+                    {i18n.t("app:categories.categories")}
+                  </Link>
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {i18n.t("app:obligations.no_obligations_match_these_filters")}
+            </p>
+          )
         ) : null}
         {items.length > 0 &&
           (isMobile ? (
