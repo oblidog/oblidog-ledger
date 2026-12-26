@@ -90,6 +90,7 @@
   "current_amount": "Aktueller Betrag",
   "unable_to_load_obligation_details": "Die Details der Zahlungsverpflichtung konnten nicht geladen werden.",
   "loading_details": "Details werden geladen…",
+  "mark_as_cancelled": "Als storniert markieren",
   "mark_as_ready": "Als bereit markieren",
   "mark_as_paid": "Als bezahlt markieren",
   "reopen": "Wieder öffnen",

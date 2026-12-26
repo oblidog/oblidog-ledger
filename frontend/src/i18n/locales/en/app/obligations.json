@@ -90,6 +90,7 @@
   "current_amount": "Current amount",
   "unable_to_load_obligation_details": "Unable to load obligation details.",
   "loading_details": "Loading details…",
+  "mark_as_cancelled": "Mark as cancelled",
   "mark_as_ready": "Mark as ready",
   "mark_as_paid": "Mark as paid",
   "reopen": "Reopen",

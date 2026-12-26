@@ -273,7 +273,7 @@ export function ObligationDetailsDialog({
                   onClick={() => void runAction(cancel, selected.data)}
                 >
                   <Ban />
-                  {i18n.t("app:obligations.cancel")}
+                  {i18n.t("app:obligations.mark_as_cancelled")}
                 </Button>
               ) : null}
               {canMarkObligationPaid(selected.data) ? (

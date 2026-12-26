@@ -489,6 +489,22 @@ test("owners can open payment from the list and reopen from the menu", async ({
   await expect(
     page.getByRole("menuitem", { name: "Mark as paid", exact: true }),
   ).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await page
+    .getByRole("button", { name: "Actions for School meals", exact: true })
+    .click()
+  await expect(
+    page.getByRole("menuitem", { name: "Mark as cancelled", exact: true }),
+  ).toBeVisible()
+  await page.keyboard.press("Escape")
+  await page.getByText("School meals", { exact: true }).click()
+  const details = page.getByRole("dialog", {
+    name: "School meals",
+    exact: true,
+  })
+  await expect(
+    details.getByRole("button", { name: "Mark as cancelled", exact: true }),
+  ).toBeVisible()
   expect(writes).toEqual([])
 })
 

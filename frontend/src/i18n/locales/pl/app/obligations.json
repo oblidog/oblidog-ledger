@@ -90,6 +90,7 @@
   "current_amount": "Bieżąca kwota",
   "unable_to_load_obligation_details": "Nie udało się wczytać szczegółów zobowiązania.",
   "loading_details": "Ładowanie szczegółów…",
+  "mark_as_cancelled": "Oznacz jako anulowane",
   "mark_as_ready": "Oznacz jako gotowe do opłacenia",
   "mark_as_paid": "Oznacz jako opłacone",
   "reopen": "Otwórz ponownie",
