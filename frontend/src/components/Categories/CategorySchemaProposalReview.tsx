@@ -75,7 +75,15 @@ export function CategorySchemaProposalReview({
       </p>
     )
   }
-  if (!proposal || !activeSchema) return null
+  // The generated client normalizes an empty response body to an object.
+  if (
+    !proposal ||
+    !activeSchema ||
+    !isObject(proposal.proposed_schema) ||
+    !isObject(activeSchema.schema)
+  ) {
+    return null
+  }
 
   const active = schemaEntries(activeSchema.schema)
   const proposed = schemaEntries(proposal.proposed_schema)
