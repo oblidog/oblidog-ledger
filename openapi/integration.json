@@ -2226,6 +2226,9 @@
             },
             "description": "Successful Response"
           },
+          "204": {
+            "description": "The integration withdrew its pending proposal"
+          },
           "400": {
             "content": {
               "application/json": {

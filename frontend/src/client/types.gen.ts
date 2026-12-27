@@ -7463,6 +7463,10 @@ export type IntegrationProposeIntegrationCategoryDataSchemaResponses = {
      * Successful Response
      */
     200: CategoryDataSchemaProposalPublic;
+    /**
+     * The integration withdrew its pending proposal
+     */
+    204: void;
 };
 
 export type IntegrationProposeIntegrationCategoryDataSchemaResponse = IntegrationProposeIntegrationCategoryDataSchemaResponses[keyof IntegrationProposeIntegrationCategoryDataSchemaResponses];

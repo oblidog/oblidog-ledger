@@ -200,7 +200,7 @@ def propose_category_data_schema(
     integration_id: uuid.UUID,
     expected_active_version: int,
     schema: dict[str, Any],
-) -> CategoryDataSchemaProposal:
+) -> CategoryDataSchemaProposal | None:
     _validate_schema(schema)
     _require_local_schema_references(schema)
     _require_category(
@@ -213,11 +213,9 @@ def propose_category_data_schema(
     ).one_or_none()
     if active is None:
         raise CategoryDataSchemaNotFoundError
-    current_schema, matches = active
+    current_schema, matches_active = active
     if current_schema.version != expected_active_version:
         raise CategoryDataSchemaConflictError(current_schema.version)
-    if matches:
-        raise CategoryDataSchemaAlreadyActiveError
 
     pending = session.execute(
         select(
@@ -225,6 +223,12 @@ def propose_category_data_schema(
             CategoryDataSchemaProposal.proposed_schema == schema,
         ).where(CategoryDataSchemaProposal.category_id == category_id)
     ).one_or_none()
+    if matches_active:
+        if pending is None or pending[0].integration_id != integration_id:
+            raise CategoryDataSchemaAlreadyActiveError
+        session.delete(pending[0])
+        return None
+
     proposal: CategoryDataSchemaProposal
     if pending is None:
         proposal = CategoryDataSchemaProposal(category_id=category_id)

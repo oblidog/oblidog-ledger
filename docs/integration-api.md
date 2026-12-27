@@ -128,7 +128,9 @@ An identical submission from the same integration for that version returns the
 same proposal. A different submission replaces the pending proposal for that
 category. A stale active version returns `409 category_schema_conflict` with
 `params.active_schema_version`. Submitting the currently active definition
-returns `409 category_schema_already_active`.
+withdraws the submitting integration's pending proposal and returns `204 No Content`.
+If the integration has no pending proposal of its own, the same request returns
+`409 category_schema_already_active`.
 
 A ledger editor can open **Custom fields**, compare the proposal against the
 active definition and approve it. Approval checks both the proposal ID and

@@ -245,11 +245,12 @@ def ensure_integration_category_data_schema(
 @router.put(
     "/category/schema-proposal",
     response_model=CategoryDataSchemaProposalPublic,
+    responses={204: {"description": "The integration withdrew its pending proposal"}},
 )
 def propose_integration_category_data_schema(
     proposal_in: CategoryDataSchemaProposalCreate,
     context: ApiContext = Depends(require_scope("ledger:write")),
-) -> CategoryDataSchemaProposalPublic:
+) -> CategoryDataSchemaProposalPublic | Response:
     """Submit a schema update for user approval in the credential-bound category."""
     try:
         proposal = category_use_cases.propose_category_data_schema(
@@ -289,6 +290,10 @@ def propose_integration_category_data_schema(
             status_code=409,
             detail="The proposed category data schema is already active",
         ) from exc
+    if proposal is None:
+        context.session.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
     response = CategoryDataSchemaProposalPublic.model_validate(proposal)
     context.session.commit()
     return response

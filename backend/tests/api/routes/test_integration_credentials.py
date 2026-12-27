@@ -441,6 +441,56 @@ def test_schema_proposal_requires_user_approval_and_preserves_history(
     }
 
 
+def test_only_submitting_integration_can_withdraw_its_pending_schema_proposal(
+    client: TestClient, db: Session
+) -> None:
+    created, owner, ledger, category = _create_integration(client, db)
+    runner = {"Authorization": f"Bearer {created['connection_key']}"}
+    root = f"{settings.API_V1_STR}/integration/category"
+    ledger_url = f"{settings.API_V1_STR}/ledgers/{ledger.id}"
+    review_url = f"{ledger_url}/categories/{category.id}/data-schema-proposal"
+    initial = {"type": "object"}
+    rollback = {"schema": initial, "expected_active_version": 1}
+
+    registered = client.put(f"{root}/schema", headers=runner, json={"schema": initial})
+    assert registered.status_code == 201
+    submitted = client.put(
+        f"{root}/schema-proposal",
+        headers=runner,
+        json={**rollback, "schema": {**initial, "title": "Next schema"}},
+    )
+    assert submitted.status_code == 200
+    proposal = submitted.json()
+
+    other = client.post(
+        f"{ledger_url}/integrations",
+        headers=owner,
+        json={"name": "Other source", "category_id": str(category.id)},
+    )
+    assert other.status_code == 201
+    other_runner = {"Authorization": f"Bearer {other.json()['connection_key']}"}
+    untouched = client.put(
+        f"{root}/schema-proposal", headers=other_runner, json=rollback
+    )
+    assert untouched.status_code == 409
+    assert untouched.json()["code"] == "category_schema_already_active"
+    assert client.get(review_url, headers=owner).json() == proposal
+
+    withdrawn = client.put(f"{root}/schema-proposal", headers=runner, json=rollback)
+    assert withdrawn.status_code == 204
+    assert withdrawn.content == b""
+    assert client.get(review_url, headers=owner).json() is None
+
+    stale = client.post(
+        f"{review_url}/approve",
+        headers=owner,
+        json={"proposal_id": proposal["id"], "expected_active_version": 1},
+    )
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "category_schema_proposal_stale"
+    assert client.get(f"{root}/schema", headers=runner).json() == registered.json()
+
+
 def test_schema_proposal_cannot_be_approved_after_replacement_or_manual_update(
     client: TestClient, db: Session
 ) -> None:
