@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Collection, Iterator
 from datetime import date, datetime
 from graphlib import CycleError, TopologicalSorter
-from typing import Any
+from typing import Any, cast
 
 from jsonschema import FormatChecker, SchemaError, ValidationError
 from jsonschema.validators import validator_for
@@ -20,13 +20,17 @@ from app.models import (
     Category,
     CategoryDataRecord,
     CategoryDataSchema,
+    CategoryDataSchemaProposal,
     CategoryGroup,
     Ledger,
 )
+from app.models.base import get_datetime_utc
 from app.services import categories as category_service
 from app.use_cases.exceptions import (
+    CategoryDataSchemaAlreadyActiveError,
     CategoryDataSchemaConflictError,
     CategoryDataSchemaNotFoundError,
+    CategoryDataSchemaProposalStaleError,
     CategoryDataValidationError,
     CategoryGroupArchivedError,
     CategoryGroupHasActiveChildrenError,
@@ -151,11 +155,8 @@ def set_category_data_schema(
     )
     _validate_schema(schema)
     current_schema = session.scalar(_active_category_data_schema_query(category_id))
-    if current_schema is not None:
-        current_schema.is_active = False
-        session.flush()
     return _save_category_data_schema_version(
-        session=session, category_id=category_id, schema=schema
+        session=session, category_id=category_id, schema=schema, previous=current_schema
     )
 
 
@@ -188,6 +189,99 @@ def ensure_category_data_schema(
             session=session, category_id=category_id, schema=schema
         ),
         True,
+    )
+
+
+def propose_category_data_schema(
+    *,
+    session: Session,
+    ledger_id: uuid.UUID,
+    category_id: uuid.UUID,
+    integration_id: uuid.UUID,
+    expected_active_version: int,
+    schema: dict[str, Any],
+) -> CategoryDataSchemaProposal:
+    _validate_schema(schema)
+    _require_local_schema_references(schema)
+    _require_category(
+        session=session, ledger_id=ledger_id, category_id=category_id, for_update=True
+    )
+    active = session.execute(
+        _active_category_data_schema_query(category_id).add_columns(
+            CategoryDataSchema.schema == schema
+        )
+    ).one_or_none()
+    if active is None:
+        raise CategoryDataSchemaNotFoundError
+    current_schema, matches = active
+    if current_schema.version != expected_active_version:
+        raise CategoryDataSchemaConflictError(current_schema.version)
+    if matches:
+        raise CategoryDataSchemaAlreadyActiveError
+
+    pending = session.execute(
+        select(
+            CategoryDataSchemaProposal,
+            CategoryDataSchemaProposal.proposed_schema == schema,
+        ).where(CategoryDataSchemaProposal.category_id == category_id)
+    ).one_or_none()
+    proposal: CategoryDataSchemaProposal
+    if pending is None:
+        proposal = CategoryDataSchemaProposal(category_id=category_id)
+        session.add(proposal)
+    else:
+        proposal = cast(CategoryDataSchemaProposal, pending[0])
+        if (
+            pending[1]
+            and proposal.integration_id == integration_id
+            and proposal.base_version == expected_active_version
+        ):
+            return proposal
+
+    proposal.id = uuid.uuid4()
+    proposal.integration_id = integration_id
+    proposal.base_version = expected_active_version
+    proposal.proposed_schema = schema
+    proposal.submitted_at = get_datetime_utc()
+    session.flush()
+    return proposal
+
+
+def read_category_data_schema_proposal(
+    *, session: Session, ledger_id: uuid.UUID, category_id: uuid.UUID
+) -> CategoryDataSchemaProposal | None:
+    _require_category(session=session, ledger_id=ledger_id, category_id=category_id)
+    return session.get(CategoryDataSchemaProposal, category_id)
+
+
+def approve_category_data_schema_proposal(
+    *,
+    session: Session,
+    ledger_id: uuid.UUID,
+    category_id: uuid.UUID,
+    proposal_id: uuid.UUID,
+    expected_active_version: int,
+) -> CategoryDataSchema:
+    _require_category(
+        session=session, ledger_id=ledger_id, category_id=category_id, for_update=True
+    )
+    proposal = session.get(CategoryDataSchemaProposal, category_id)
+    current_schema = session.scalar(_active_category_data_schema_query(category_id))
+    if (
+        proposal is None
+        or proposal.id != proposal_id
+        or proposal.base_version != expected_active_version
+        or current_schema is None
+        or current_schema.version != expected_active_version
+    ):
+        raise CategoryDataSchemaProposalStaleError
+
+    session.delete(proposal)
+    return _save_category_data_schema_version(
+        session=session,
+        category_id=category_id,
+        schema=proposal.proposed_schema,
+        previous=current_schema,
     )
 
 
@@ -303,8 +397,15 @@ def _same_instance_subschemas(
 
 
 def _save_category_data_schema_version(
-    *, session: Session, category_id: uuid.UUID, schema: dict[str, Any]
+    *,
+    session: Session,
+    category_id: uuid.UUID,
+    schema: dict[str, Any],
+    previous: CategoryDataSchema | None = None,
 ) -> CategoryDataSchema:
+    if previous is not None:
+        previous.is_active = False
+        session.flush()
     latest_version = session.scalar(
         select(CategoryDataSchema.version)
         .where(CategoryDataSchema.category_id == category_id)

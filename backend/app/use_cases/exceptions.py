@@ -42,6 +42,14 @@ class CategoryDataSchemaConflictError(ApplicationError):
         )
 
 
+class CategoryDataSchemaAlreadyActiveError(ApplicationError):
+    pass
+
+
+class CategoryDataSchemaProposalStaleError(ApplicationError):
+    pass
+
+
 class CategoryDataValidationError(ApplicationError):
     pass
 

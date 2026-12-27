@@ -10,9 +10,11 @@ import {
   ApiError,
   CategoriesService,
   type CategoryDataSchemaCreate,
+  type CategoryDataSchemaProposalApprove,
   type CategoryDataSchemaPublic,
   type CategoryPublic,
 } from "@/client"
+import { CategorySchemaProposalReview } from "@/components/Categories/CategorySchemaProposalReview"
 import {
   type JsonSchemaProperty,
   unwrapNullablePropertySchema,
@@ -429,9 +431,11 @@ function NumberInput({
 export function CategoryCustomFieldsBuilder({
   ledgerId,
   category,
+  canApproveProposal,
 }: {
   ledgerId: string
   category: CategoryPublic
+  canApproveProposal: boolean
 }) {
   useTranslation()
 
@@ -584,12 +588,17 @@ export function CategoryCustomFieldsBuilder({
   }
 
   const saveSchema = useMutation({
-    mutationFn: (requestBody: CategoryDataSchemaCreate) =>
-      CategoriesService.createCategoryDataSchema({
-        ledgerId,
-        categoryId: category.id,
-        requestBody,
-      }),
+    mutationFn: (
+      requestBody: CategoryDataSchemaCreate | CategoryDataSchemaProposalApprove,
+    ) => {
+      const params = { ledgerId, categoryId: category.id }
+      return "proposal_id" in requestBody
+        ? CategoriesService.approveCategoryDataSchemaProposal({
+            ...params,
+            requestBody,
+          })
+        : CategoriesService.createCategoryDataSchema({ ...params, requestBody })
+    },
     onSuccess: (schema) => {
       window.localStorage.removeItem(storageKey)
       window.localStorage.removeItem(jsonStorageKey)
@@ -611,6 +620,12 @@ export function CategoryCustomFieldsBuilder({
       Promise.all([
         queryClient.invalidateQueries({
           queryKey: ["category-data-schema", ledgerId, category.id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["category-data-schema-proposal", ledgerId, category.id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["category-data-schemas", ledgerId, category.id],
         }),
         queryClient.invalidateQueries({ queryKey: ["categories", ledgerId] }),
       ]),
@@ -711,6 +726,15 @@ export function CategoryCustomFieldsBuilder({
           </Button>
         )}
       </div>
+      <CategorySchemaProposalReview
+        ledgerId={ledgerId}
+        categoryId={category.id}
+        activeSchema={schemaQuery.data}
+        canApprove={canApproveProposal}
+        hasDraft={hasUnsavedChanges || jsonDirty}
+        pending={saveSchema.isPending}
+        onApprove={saveSchema.mutate}
+      />
       <div className="mb-4 flex flex-wrap gap-2">
         <Button
           type="button"

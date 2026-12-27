@@ -53,6 +53,8 @@
               "category_schema_not_configured",
               "category_schema_invalid",
               "category_schema_conflict",
+              "category_schema_already_active",
+              "category_schema_proposal_stale",
               "category_schema_incompatible",
               "category_data_invalid",
               "category_data_not_found",
@@ -209,6 +211,63 @@
           "schema"
         ],
         "title": "CategoryDataSchemaCreate",
+        "type": "object"
+      },
+      "CategoryDataSchemaProposalCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_active_version": {
+            "exclusiveMinimum": 0.0,
+            "title": "Expected Active Version",
+            "type": "integer"
+          },
+          "schema": {
+            "additionalProperties": true,
+            "title": "Schema",
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema",
+          "expected_active_version"
+        ],
+        "title": "CategoryDataSchemaProposalCreate",
+        "type": "object"
+      },
+      "CategoryDataSchemaProposalPublic": {
+        "properties": {
+          "base_version": {
+            "title": "Base Version",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "integration_name": {
+            "title": "Integration Name",
+            "type": "string"
+          },
+          "proposed_schema": {
+            "additionalProperties": true,
+            "title": "Proposed Schema",
+            "type": "object"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "base_version",
+          "proposed_schema",
+          "submitted_at",
+          "integration_name"
+        ],
+        "title": "CategoryDataSchemaProposalPublic",
         "type": "object"
       },
       "CategoryDataSchemaPublic": {
@@ -411,6 +470,8 @@
               "category_schema_not_configured",
               "category_schema_invalid",
               "category_schema_conflict",
+              "category_schema_already_active",
+              "category_schema_proposal_stale",
               "category_schema_incompatible",
               "category_data_invalid",
               "category_data_not_found",
@@ -2135,6 +2196,133 @@
           }
         ],
         "summary": "Ensure Integration Category Data Schema",
+        "tags": [
+          "integration"
+        ]
+      }
+    },
+    "/api/v1/integration/category/schema-proposal": {
+      "put": {
+        "description": "Submit a schema update for user approval in the credential-bound category.",
+        "operationId": "integration-propose_integration_category_data_schema",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryDataSchemaProposalCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDataSchemaProposalPublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "IntegrationApiKey": []
+          }
+        ],
+        "summary": "Propose Integration Category Data Schema",
         "tags": [
           "integration"
         ]

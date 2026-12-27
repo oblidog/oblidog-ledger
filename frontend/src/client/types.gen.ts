@@ -15,7 +15,7 @@ export type ApiErrorResponse = {
     /**
      * Code
      */
-    code: 'onboarding_changed' | 'onboarding_due_date_changed' | 'onboarding_name_in_use' | 'onboarding_demo_preview' | 'auth_invalid_credentials' | 'user_inactive' | 'auth_invalid_token' | 'auth_required' | 'auth_session_expired' | 'auth_invalid_api_key' | 'auth_inactive_api_key' | 'auth_csrf_invalid' | 'auth_origin_forbidden' | 'permission_denied' | 'capability_disabled' | 'demo_read_only' | 'demo_limit_reached' | 'demo_request_too_large' | 'demo_reset_running' | 'demo_reset_failed' | 'resource_not_found' | 'user_not_found' | 'user_email_conflict' | 'user_incorrect_password' | 'user_same_password' | 'user_self_delete_forbidden' | 'ledger_not_found' | 'ledger_member_not_found' | 'ledger_membership_conflict' | 'ledger_owner_change_forbidden' | 'ledger_owner_remove_forbidden' | 'ledger_categories_in_use' | 'ledger_invalid_values' | 'category_not_found' | 'category_conflict' | 'category_code_conflict' | 'category_code_invalid' | 'category_group_not_found' | 'category_group_conflict' | 'category_group_in_use' | 'category_group_archived' | 'category_invalid_values' | 'category_group_invalid_values' | 'category_cross_ledger' | 'category_schema_not_found' | 'category_schema_not_configured' | 'category_schema_invalid' | 'category_schema_incompatible' | 'category_data_invalid' | 'category_data_not_found' | 'category_csv_unsupported' | 'counterparty_not_found' | 'counterparty_conflict' | 'counterparty_in_use' | 'counterparty_invalid_values' | 'counterparty_required' | 'counterparty_preview_stale' | 'obligation_not_found' | 'obligation_conflict' | 'obligation_manual_forbidden' | 'obligation_invalid_key' | 'obligation_invalid_period' | 'invalid_due_date_range' | 'obligation_invalid_lifecycle' | 'obligation_read_only' | 'obligation_invalid_values' | 'obligation_not_ready' | 'obligation_component_not_found' | 'obligation_component_conflict' | 'integration_not_found' | 'integration_key_not_found' | 'integration_conflict' | 'integration_invalid_limits' | 'invitation_conflict' | 'invitation_accepted' | 'invitation_revoked' | 'invitation_expired' | 'invitation_not_found' | 'system_run_running' | 'system_run_not_found' | 'system_run_unknown_tasks' | 'system_run_disabled_tasks' | 'system_run_non_manual_tasks' | 'analytics_invalid_range' | 'service_unavailable' | 'request_too_large' | 'request_invalid' | 'request_validation_failed' | 'internal_error';
+    code: 'onboarding_changed' | 'onboarding_due_date_changed' | 'onboarding_name_in_use' | 'onboarding_demo_preview' | 'auth_invalid_credentials' | 'user_inactive' | 'auth_invalid_token' | 'auth_required' | 'auth_session_expired' | 'auth_invalid_api_key' | 'auth_inactive_api_key' | 'auth_csrf_invalid' | 'auth_origin_forbidden' | 'permission_denied' | 'capability_disabled' | 'demo_read_only' | 'demo_limit_reached' | 'demo_request_too_large' | 'demo_reset_running' | 'demo_reset_failed' | 'resource_not_found' | 'user_not_found' | 'user_email_conflict' | 'user_incorrect_password' | 'user_same_password' | 'user_self_delete_forbidden' | 'ledger_not_found' | 'ledger_member_not_found' | 'ledger_membership_conflict' | 'ledger_owner_change_forbidden' | 'ledger_owner_remove_forbidden' | 'ledger_categories_in_use' | 'ledger_invalid_values' | 'category_not_found' | 'category_conflict' | 'category_code_conflict' | 'category_code_invalid' | 'category_group_not_found' | 'category_group_conflict' | 'category_group_in_use' | 'category_group_archived' | 'category_invalid_values' | 'category_group_invalid_values' | 'category_cross_ledger' | 'category_schema_not_found' | 'category_schema_not_configured' | 'category_schema_invalid' | 'category_schema_conflict' | 'category_schema_already_active' | 'category_schema_proposal_stale' | 'category_schema_incompatible' | 'category_data_invalid' | 'category_data_not_found' | 'category_csv_unsupported' | 'counterparty_not_found' | 'counterparty_conflict' | 'counterparty_in_use' | 'counterparty_invalid_values' | 'counterparty_required' | 'counterparty_preview_stale' | 'obligation_not_found' | 'obligation_conflict' | 'obligation_manual_forbidden' | 'obligation_invalid_key' | 'obligation_invalid_period' | 'invalid_due_date_range' | 'obligation_invalid_lifecycle' | 'obligation_read_only' | 'obligation_invalid_values' | 'obligation_not_ready' | 'obligation_component_not_found' | 'obligation_component_conflict' | 'integration_not_found' | 'integration_key_not_found' | 'integration_conflict' | 'integration_invalid_limits' | 'invitation_conflict' | 'invitation_accepted' | 'invitation_revoked' | 'invitation_expired' | 'invitation_not_found' | 'system_run_running' | 'system_run_not_found' | 'system_run_unknown_tasks' | 'system_run_disabled_tasks' | 'system_run_non_manual_tasks' | 'analytics_invalid_range' | 'service_unavailable' | 'request_too_large' | 'request_invalid' | 'request_validation_failed' | 'internal_error';
     /**
      * Params
      */
@@ -398,6 +398,64 @@ export type CategoryDataSchemaCreate = {
     schema: {
         [key: string]: unknown;
     };
+};
+
+/**
+ * CategoryDataSchemaProposalApprove
+ */
+export type CategoryDataSchemaProposalApprove = {
+    /**
+     * Proposal Id
+     */
+    proposal_id: string;
+    /**
+     * Expected Active Version
+     */
+    expected_active_version: number;
+};
+
+/**
+ * CategoryDataSchemaProposalCreate
+ */
+export type CategoryDataSchemaProposalCreate = {
+    /**
+     * Schema
+     */
+    schema: {
+        [key: string]: unknown;
+    };
+    /**
+     * Expected Active Version
+     */
+    expected_active_version: number;
+};
+
+/**
+ * CategoryDataSchemaProposalPublic
+ */
+export type CategoryDataSchemaProposalPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Base Version
+     */
+    base_version: number;
+    /**
+     * Proposed Schema
+     */
+    proposed_schema: {
+        [key: string]: unknown;
+    };
+    /**
+     * Submitted At
+     */
+    submitted_at: string;
+    /**
+     * Integration Name
+     */
+    integration_name: string;
 };
 
 export type CategoryDataSchemaPublic = {
@@ -1118,7 +1176,7 @@ export type IntegrationConflictResponse = {
     /**
      * Code
      */
-    code: 'onboarding_changed' | 'onboarding_due_date_changed' | 'onboarding_name_in_use' | 'onboarding_demo_preview' | 'auth_invalid_credentials' | 'user_inactive' | 'auth_invalid_token' | 'auth_required' | 'auth_session_expired' | 'auth_invalid_api_key' | 'auth_inactive_api_key' | 'auth_csrf_invalid' | 'auth_origin_forbidden' | 'permission_denied' | 'capability_disabled' | 'demo_read_only' | 'demo_limit_reached' | 'demo_request_too_large' | 'demo_reset_running' | 'demo_reset_failed' | 'resource_not_found' | 'user_not_found' | 'user_email_conflict' | 'user_incorrect_password' | 'user_same_password' | 'user_self_delete_forbidden' | 'ledger_not_found' | 'ledger_member_not_found' | 'ledger_membership_conflict' | 'ledger_owner_change_forbidden' | 'ledger_owner_remove_forbidden' | 'ledger_categories_in_use' | 'ledger_invalid_values' | 'category_not_found' | 'category_conflict' | 'category_code_conflict' | 'category_code_invalid' | 'category_group_not_found' | 'category_group_conflict' | 'category_group_in_use' | 'category_group_archived' | 'category_invalid_values' | 'category_group_invalid_values' | 'category_cross_ledger' | 'category_schema_not_found' | 'category_schema_not_configured' | 'category_schema_invalid' | 'category_schema_incompatible' | 'category_data_invalid' | 'category_data_not_found' | 'category_csv_unsupported' | 'counterparty_not_found' | 'counterparty_conflict' | 'counterparty_in_use' | 'counterparty_invalid_values' | 'counterparty_required' | 'counterparty_preview_stale' | 'obligation_not_found' | 'obligation_conflict' | 'obligation_manual_forbidden' | 'obligation_invalid_key' | 'obligation_invalid_period' | 'invalid_due_date_range' | 'obligation_invalid_lifecycle' | 'obligation_read_only' | 'obligation_invalid_values' | 'obligation_not_ready' | 'obligation_component_not_found' | 'obligation_component_conflict' | 'integration_not_found' | 'integration_key_not_found' | 'integration_conflict' | 'integration_invalid_limits' | 'invitation_conflict' | 'invitation_accepted' | 'invitation_revoked' | 'invitation_expired' | 'invitation_not_found' | 'system_run_running' | 'system_run_not_found' | 'system_run_unknown_tasks' | 'system_run_disabled_tasks' | 'system_run_non_manual_tasks' | 'analytics_invalid_range' | 'service_unavailable' | 'request_too_large' | 'request_invalid' | 'request_validation_failed' | 'internal_error';
+    code: 'onboarding_changed' | 'onboarding_due_date_changed' | 'onboarding_name_in_use' | 'onboarding_demo_preview' | 'auth_invalid_credentials' | 'user_inactive' | 'auth_invalid_token' | 'auth_required' | 'auth_session_expired' | 'auth_invalid_api_key' | 'auth_inactive_api_key' | 'auth_csrf_invalid' | 'auth_origin_forbidden' | 'permission_denied' | 'capability_disabled' | 'demo_read_only' | 'demo_limit_reached' | 'demo_request_too_large' | 'demo_reset_running' | 'demo_reset_failed' | 'resource_not_found' | 'user_not_found' | 'user_email_conflict' | 'user_incorrect_password' | 'user_same_password' | 'user_self_delete_forbidden' | 'ledger_not_found' | 'ledger_member_not_found' | 'ledger_membership_conflict' | 'ledger_owner_change_forbidden' | 'ledger_owner_remove_forbidden' | 'ledger_categories_in_use' | 'ledger_invalid_values' | 'category_not_found' | 'category_conflict' | 'category_code_conflict' | 'category_code_invalid' | 'category_group_not_found' | 'category_group_conflict' | 'category_group_in_use' | 'category_group_archived' | 'category_invalid_values' | 'category_group_invalid_values' | 'category_cross_ledger' | 'category_schema_not_found' | 'category_schema_not_configured' | 'category_schema_invalid' | 'category_schema_conflict' | 'category_schema_already_active' | 'category_schema_proposal_stale' | 'category_schema_incompatible' | 'category_data_invalid' | 'category_data_not_found' | 'category_csv_unsupported' | 'counterparty_not_found' | 'counterparty_conflict' | 'counterparty_in_use' | 'counterparty_invalid_values' | 'counterparty_required' | 'counterparty_preview_stale' | 'obligation_not_found' | 'obligation_conflict' | 'obligation_manual_forbidden' | 'obligation_invalid_key' | 'obligation_invalid_period' | 'invalid_due_date_range' | 'obligation_invalid_lifecycle' | 'obligation_read_only' | 'obligation_invalid_values' | 'obligation_not_ready' | 'obligation_component_not_found' | 'obligation_component_conflict' | 'integration_not_found' | 'integration_key_not_found' | 'integration_conflict' | 'integration_invalid_limits' | 'invitation_conflict' | 'invitation_accepted' | 'invitation_revoked' | 'invitation_expired' | 'invitation_not_found' | 'system_run_running' | 'system_run_not_found' | 'system_run_unknown_tasks' | 'system_run_disabled_tasks' | 'system_run_non_manual_tasks' | 'analytics_invalid_range' | 'service_unavailable' | 'request_too_large' | 'request_invalid' | 'request_validation_failed' | 'internal_error';
     /**
      * Params
      */
@@ -6036,6 +6094,140 @@ export type CategoriesReadCategoryDataSchemaVersionResponses = {
 
 export type CategoriesReadCategoryDataSchemaVersionResponse = CategoriesReadCategoryDataSchemaVersionResponses[keyof CategoriesReadCategoryDataSchemaVersionResponses];
 
+export type CategoriesReadCategoryDataSchemaProposalData = {
+    body?: never;
+    path: {
+        /**
+         * Category Id
+         */
+        category_id: string;
+        /**
+         * Ledger Id
+         */
+        ledger_id: string;
+    };
+    query?: never;
+    url: '/api/v1/ledgers/{ledger_id}/categories/{category_id}/data-schema-proposal';
+};
+
+export type CategoriesReadCategoryDataSchemaProposalErrors = {
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    400: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    401: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    403: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    404: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    409: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    413: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    422: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    500: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    503: ApiErrorResponse;
+};
+
+export type CategoriesReadCategoryDataSchemaProposalError = CategoriesReadCategoryDataSchemaProposalErrors[keyof CategoriesReadCategoryDataSchemaProposalErrors];
+
+export type CategoriesReadCategoryDataSchemaProposalResponses = {
+    /**
+     * Response Categories-Read Category Data Schema Proposal
+     *
+     * Successful Response
+     */
+    200: CategoryDataSchemaProposalPublic | null;
+};
+
+export type CategoriesReadCategoryDataSchemaProposalResponse = CategoriesReadCategoryDataSchemaProposalResponses[keyof CategoriesReadCategoryDataSchemaProposalResponses];
+
+export type CategoriesApproveCategoryDataSchemaProposalData = {
+    body: CategoryDataSchemaProposalApprove;
+    path: {
+        /**
+         * Category Id
+         */
+        category_id: string;
+        /**
+         * Ledger Id
+         */
+        ledger_id: string;
+    };
+    query?: never;
+    url: '/api/v1/ledgers/{ledger_id}/categories/{category_id}/data-schema-proposal/approve';
+};
+
+export type CategoriesApproveCategoryDataSchemaProposalErrors = {
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    400: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    401: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    403: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    404: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    409: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    413: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    422: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    500: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    503: ApiErrorResponse;
+};
+
+export type CategoriesApproveCategoryDataSchemaProposalError = CategoriesApproveCategoryDataSchemaProposalErrors[keyof CategoriesApproveCategoryDataSchemaProposalErrors];
+
+export type CategoriesApproveCategoryDataSchemaProposalResponses = {
+    /**
+     * Successful Response
+     */
+    200: CategoryDataSchemaPublic;
+};
+
+export type CategoriesApproveCategoryDataSchemaProposalResponse = CategoriesApproveCategoryDataSchemaProposalResponses[keyof CategoriesApproveCategoryDataSchemaProposalResponses];
+
 export type CounterpartiesPreviewCategoryCounterpartyApplyData = {
     body?: never;
     path: {
@@ -7156,6 +7348,124 @@ export type IntegrationReadIntegrationCategoryDataSchemaResponses = {
 };
 
 export type IntegrationReadIntegrationCategoryDataSchemaResponse = IntegrationReadIntegrationCategoryDataSchemaResponses[keyof IntegrationReadIntegrationCategoryDataSchemaResponses];
+
+export type IntegrationEnsureIntegrationCategoryDataSchemaData = {
+    body: CategoryDataSchemaCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/integration/category/schema';
+};
+
+export type IntegrationEnsureIntegrationCategoryDataSchemaErrors = {
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    400: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    401: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    403: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    404: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    409: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    413: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    422: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    500: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    503: ApiErrorResponse;
+};
+
+export type IntegrationEnsureIntegrationCategoryDataSchemaError = IntegrationEnsureIntegrationCategoryDataSchemaErrors[keyof IntegrationEnsureIntegrationCategoryDataSchemaErrors];
+
+export type IntegrationEnsureIntegrationCategoryDataSchemaResponses = {
+    /**
+     * The active schema already matches the submitted definition
+     */
+    200: CategoryDataSchemaPublic;
+    /**
+     * Successful Response
+     */
+    201: CategoryDataSchemaPublic;
+};
+
+export type IntegrationEnsureIntegrationCategoryDataSchemaResponse = IntegrationEnsureIntegrationCategoryDataSchemaResponses[keyof IntegrationEnsureIntegrationCategoryDataSchemaResponses];
+
+export type IntegrationProposeIntegrationCategoryDataSchemaData = {
+    body: CategoryDataSchemaProposalCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/integration/category/schema-proposal';
+};
+
+export type IntegrationProposeIntegrationCategoryDataSchemaErrors = {
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    400: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    401: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    403: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    404: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    409: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    413: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    422: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    500: ApiErrorResponse;
+    /**
+     * Application error with stable code; legacy detail is unchanged
+     */
+    503: ApiErrorResponse;
+};
+
+export type IntegrationProposeIntegrationCategoryDataSchemaError = IntegrationProposeIntegrationCategoryDataSchemaErrors[keyof IntegrationProposeIntegrationCategoryDataSchemaErrors];
+
+export type IntegrationProposeIntegrationCategoryDataSchemaResponses = {
+    /**
+     * Successful Response
+     */
+    200: CategoryDataSchemaProposalPublic;
+};
+
+export type IntegrationProposeIntegrationCategoryDataSchemaResponse = IntegrationProposeIntegrationCategoryDataSchemaResponses[keyof IntegrationProposeIntegrationCategoryDataSchemaResponses];
 
 export type IntegrationReadIntegrationObligationsData = {
     body?: never;
