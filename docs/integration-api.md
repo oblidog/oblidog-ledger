@@ -100,7 +100,8 @@ property in `PUT /api/v1/integration/category/schema`.
   different schema is already active. Review the active definition in Custom
   fields before retrying. This request never replaces an active schema.
 - `422 category_schema_invalid` returns a validation error for an invalid
-  definition or for a new definition that references another schema document.
+  definition. References in a new definition must resolve to valid schemas
+  within the document. Recursive references must descend into the data.
 
 After registration, send observations to `POST /api/v1/integration/category/data-records`.
 

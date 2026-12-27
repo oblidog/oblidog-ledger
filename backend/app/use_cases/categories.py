@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Collection, Iterator
 from datetime import date, datetime
+from graphlib import CycleError, TopologicalSorter
 from typing import Any
 
 from jsonschema import FormatChecker, SchemaError, ValidationError
@@ -112,6 +114,10 @@ def _validate_data(*, schema: dict[str, Any], data: dict[str, Any]) -> None:
         location = ".".join(str(part) for part in exc.absolute_path)
         prefix = f"{location}: " if location else ""
         raise CategoryDataValidationError(f"{prefix}{exc.message}") from exc
+    except RecursionError as exc:
+        raise CategoryDataValidationError(
+            "Category data validation exceeded the recursion limit"
+        ) from exc
 
 
 def get_category_data_schema(
@@ -186,19 +192,33 @@ def ensure_category_data_schema(
 
 
 def _require_local_schema_references(schema: dict[str, Any]) -> None:
-    meta_schema = validator_for(schema).META_SCHEMA
+    root_validator = validator_for(schema)
+    meta_schema = root_validator.META_SCHEMA
     specification = specification_with(meta_schema.get("$id") or meta_schema["id"])
     root = Resource.from_contents(schema, default_specification=specification)
     # A registry without a retrieval callback only resolves resources in this document.
     resolver = Registry().resolver_with_root(root)
     pending = [(root, resolver)]
     visited: set[int] = set()
+    checked_targets: set[int] = set()
+    same_instance: TopologicalSorter[int] = TopologicalSorter()
     while pending:
         resource, resolver = pending.pop()
         node = resource.contents
         if not isinstance(node, dict) or id(node) in visited:
             continue
         visited.add(id(node))
+        validator = validator_for(node, default=root_validator)
+        keywords = validator.VALIDATORS.keys()
+        # A definition or property can contain a schema without applying it to
+        # the same instance location as its parent.
+        in_place_children = tuple(_same_instance_subschemas(node, keywords))
+        same_instance.add(id(node), *(id(child) for child in in_place_children))
+        for child in in_place_children:
+            child_resource = Resource.from_contents(
+                child, default_specification=specification
+            )
+            pending.append((child_resource, resolver.in_subresource(child_resource)))
         for keyword in ("$ref", "$dynamicRef", "$recursiveRef"):
             reference = node.get(keyword)
             if not isinstance(reference, str):
@@ -209,7 +229,7 @@ def _require_local_schema_references(schema: dict[str, Any]) -> None:
                 )
             try:
                 target = resolver.lookup(reference)
-            except Unresolvable as exc:
+            except (Unresolvable, ValueError, TypeError) as exc:
                 raise InvalidCategoryDataSchemaError(
                     f"{keyword} {reference!r} does not resolve in the schema document"
                 ) from exc
@@ -217,12 +237,69 @@ def _require_local_schema_references(schema: dict[str, Any]) -> None:
                 raise InvalidCategoryDataSchemaError(
                     f"{keyword} {reference!r} must refer to a schema"
                 )
+            target_id = id(target.contents)
+            if target_id not in checked_targets:
+                try:
+                    # The validator protocol annotates only object schemas.
+                    validator_for(target.contents, default=validator).check_schema(
+                        target.contents  # type: ignore[arg-type]
+                    )
+                except SchemaError as exc:
+                    raise InvalidCategoryDataSchemaError(
+                        f"{keyword} {reference!r} refers to an invalid schema: {exc.message}"
+                    ) from exc
+                checked_targets.add(target_id)
+            if keyword in keywords:
+                same_instance.add(id(node), target_id)
             pending.append(
-                (specification.create_resource(target.contents), target.resolver)
+                (
+                    Resource.from_contents(
+                        target.contents, default_specification=specification
+                    ),
+                    target.resolver,
+                )
             )
         pending.extend(
             (child, resolver.in_subresource(child)) for child in resource.subresources()
         )
+
+    try:
+        same_instance.prepare()
+    except CycleError as exc:
+        raise InvalidCategoryDataSchemaError(
+            "References form a cycle without descending into the data"
+        ) from exc
+
+
+def _same_instance_subschemas(
+    schema: dict[str, Any], keywords: Collection[str]
+) -> Iterator[dict[str, Any] | bool]:
+    # Drafts through draft-07 ignore siblings of $ref.
+    if "$ref" in schema and not {"$recursiveRef", "$dynamicRef"}.intersection(keywords):
+        return
+
+    for keyword in ("allOf", "anyOf", "oneOf", "extends", "type", "disallow"):
+        if keyword in keywords:
+            value = schema.get(keyword)
+            if isinstance(value, dict):
+                yield value
+            elif isinstance(value, list):
+                yield from (child for child in value if isinstance(child, (dict, bool)))
+
+    if "not" in keywords and "not" in schema:
+        yield schema["not"]
+    if "if" in keywords and "if" in schema:
+        yield schema["if"]
+        for keyword in ("then", "else"):
+            if keyword in schema:
+                yield schema[keyword]
+    for keyword in ("dependencies", "dependentSchemas"):
+        if keyword in keywords:
+            yield from (
+                child
+                for child in schema.get(keyword, {}).values()
+                if isinstance(child, (dict, bool))
+            )
 
 
 def _save_category_data_schema_version(

@@ -283,11 +283,54 @@ def test_concurrent_integration_schema_registration_creates_one_version(
     assert first.json()["version"] == 1
 
 
+def test_integration_accepts_schema_that_recurses_into_properties(
+    client: TestClient, db: Session
+) -> None:
+    created, _, _, _ = _create_integration(client, db)
+    headers = {"Authorization": f"Bearer {created['connection_key']}"}
+    response = client.put(
+        f"{settings.API_V1_STR}/integration/category/schema",
+        headers=headers,
+        json={
+            "schema": {
+                "type": "object",
+                "$ref": "#/$defs/node",
+                "$defs": {
+                    "node": {
+                        "type": "object",
+                        "properties": {"child": {"$ref": "#/$defs/node"}},
+                    }
+                },
+            }
+        },
+    )
+    assert response.status_code == 201, response.text
+
+    snapshot = client.post(
+        f"{settings.API_V1_STR}/integration/category/data-records",
+        headers=headers,
+        json={"observed_at": "2026-08-01T10:00:00Z", "data": {"child": {"child": {}}}},
+    )
+    assert snapshot.status_code == 200, snapshot.text
+
+
 @pytest.mark.parametrize(
     "schema",
     [
         {"type": "array"},
         {"type": "object", "required": "reading"},
+        {"type": "object", "$ref": "#"},
+        {"type": "object", "allOf": [{"$ref": "#"}]},
+        {
+            "type": "object",
+            "$ref": "#/$defs/first",
+            "$defs": {
+                "first": {"$ref": "#/$defs/second"},
+                "second": {"$ref": "#/$defs/first"},
+            },
+        },
+        {"type": "object", "required": ["reading"], "$ref": "#/required/x"},
+        {"type": "object", "examples": [{"type": 5}], "$ref": "#/examples/0"},
         {"type": "object", "properties": {"reading": {"$ref": "#/$defs/missing"}}},
         {"type": "object", "properties": {"reading": {"$ref": "#missing"}}},
         {
