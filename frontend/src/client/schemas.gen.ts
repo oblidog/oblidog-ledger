@@ -55,6 +55,9 @@ export const ApiErrorResponseSchema = {
                 'category_schema_not_found',
                 'category_schema_not_configured',
                 'category_schema_invalid',
+                'category_schema_conflict',
+                'category_schema_already_active',
+                'category_schema_proposal_stale',
                 'category_schema_incompatible',
                 'category_data_invalid',
                 'category_data_not_found',
@@ -821,6 +824,87 @@ export const CategoryDataSchemaCreateSchema = {
         'schema'
     ],
     title: 'CategoryDataSchemaCreate'
+} as const;
+
+export const CategoryDataSchemaProposalApproveSchema = {
+    properties: {
+        proposal_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Proposal Id'
+        },
+        expected_active_version: {
+            type: 'integer',
+            exclusiveMinimum: 0,
+            title: 'Expected Active Version'
+        }
+    },
+    additionalProperties: false,
+    type: 'object',
+    required: [
+        'proposal_id',
+        'expected_active_version'
+    ],
+    title: 'CategoryDataSchemaProposalApprove'
+} as const;
+
+export const CategoryDataSchemaProposalCreateSchema = {
+    properties: {
+        schema: {
+            additionalProperties: true,
+            type: 'object',
+            title: 'Schema'
+        },
+        expected_active_version: {
+            type: 'integer',
+            exclusiveMinimum: 0,
+            title: 'Expected Active Version'
+        }
+    },
+    additionalProperties: false,
+    type: 'object',
+    required: [
+        'schema',
+        'expected_active_version'
+    ],
+    title: 'CategoryDataSchemaProposalCreate'
+} as const;
+
+export const CategoryDataSchemaProposalPublicSchema = {
+    properties: {
+        id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Id'
+        },
+        base_version: {
+            type: 'integer',
+            title: 'Base Version'
+        },
+        proposed_schema: {
+            additionalProperties: true,
+            type: 'object',
+            title: 'Proposed Schema'
+        },
+        submitted_at: {
+            type: 'string',
+            format: 'date-time',
+            title: 'Submitted At'
+        },
+        integration_name: {
+            type: 'string',
+            title: 'Integration Name'
+        }
+    },
+    type: 'object',
+    required: [
+        'id',
+        'base_version',
+        'proposed_schema',
+        'submitted_at',
+        'integration_name'
+    ],
+    title: 'CategoryDataSchemaProposalPublic'
 } as const;
 
 export const CategoryDataSchemaPublicSchema = {
@@ -2346,6 +2430,9 @@ export const IntegrationConflictResponseSchema = {
                 'category_schema_not_found',
                 'category_schema_not_configured',
                 'category_schema_invalid',
+                'category_schema_conflict',
+                'category_schema_already_active',
+                'category_schema_proposal_stale',
                 'category_schema_incompatible',
                 'category_data_invalid',
                 'category_data_not_found',

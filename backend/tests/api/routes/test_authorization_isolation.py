@@ -627,6 +627,27 @@ def test_integration_data_write_rejects_scope_overrides(
     assert database_state(db) == before
 
 
+@pytest.mark.parametrize("field", ["ledger_id", "category_id", "integration_id"])
+def test_schema_proposal_rejects_scope_overrides(
+    client: TestClient, world: World, field: str
+) -> None:
+    ids = {
+        "ledger_id": world.foreign.ledger.id,
+        "category_id": world.sibling.id,
+        "integration_id": world.sibling_integration["integration"]["id"],
+    }
+    response = client.put(
+        f"{settings.API_V1_STR}/integration/category/schema-proposal",
+        headers=world.own.key_headers,
+        json={
+            "schema": {"type": "object", "title": "New schema"},
+            "expected_active_version": 1,
+            field: str(ids[field]),
+        },
+    )
+    assert response.status_code == 422, response.text
+
+
 @pytest.mark.parametrize("state", ["revoked", "expired"])
 @pytest.mark.parametrize(
     "operation",
@@ -635,6 +656,8 @@ def test_integration_data_write_rejects_scope_overrides(
         "obligation_read",
         "records_read",
         "schema_read",
+        "schema_register",
+        "schema_proposal",
         "data",
         "component",
         "run_start",
@@ -662,6 +685,12 @@ def test_inactive_integration_keys_do_not_read_or_write(
         "obligation_read": ("GET", "/obligations/2026-11", None),
         "records_read": ("GET", "/category/data-records", None),
         "schema_read": ("GET", "/category/schema", None),
+        "schema_register": ("PUT", "/category/schema", {"schema": {"type": "object"}}),
+        "schema_proposal": (
+            "PUT",
+            "/category/schema-proposal",
+            {"schema": {"type": "object"}, "expected_active_version": 1},
+        ),
         "data": (
             "POST",
             "/category/data-records",

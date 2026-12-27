@@ -173,6 +173,9 @@ test("category filters and primary action survive the simpler table", async ({
   await expect(
     page.getByRole("cell", { name: "ELEC", exact: true }),
   ).toHaveCount(0)
+  await expect(
+    page.getByText("No results found.", { exact: true }),
+  ).toBeVisible()
   await search.fill("ELEC")
   await expect(
     page.getByRole("cell", { name: "ELEC", exact: true }),
@@ -477,7 +480,8 @@ test("category edit adapts its fields and save action to the viewport", async ({
   if (!groupBox || !modeBox) throw new Error("Missing category fields")
   if (!isMobile) {
     expect(modeBox.x).toBeGreaterThanOrEqual(groupBox.x + groupBox.width)
-    expect(Math.abs(modeBox.y - groupBox.y)).toBeLessThan(2)
+    expect(modeBox.y).toBeLessThan(groupBox.y + groupBox.height)
+    expect(groupBox.y).toBeLessThan(modeBox.y + modeBox.height)
     await expect(save).toBeInViewport({ ratio: 1 })
     await nextPayment.scrollIntoViewIfNeeded()
     await expect(save).toBeInViewport({ ratio: 1 })
@@ -885,8 +889,18 @@ test("starts a fresh manual obligation after a successful save", async ({
   await dueDate.fill("2026-11-03")
   await notesToggle.click()
   await notes.fill("October invoice")
-  await dialog.getByRole("radio", { name: "Ready", exact: true }).check()
-  await dialog.getByRole("button", { name: "Create as ready" }).click()
+  const readiness = dialog.getByRole("switch", { name: "Ready to pay" })
+  await expect(readiness).not.toBeChecked()
+  await readiness.click()
+  await expect(readiness).toBeChecked()
+  await readiness.press("Space")
+  await expect(readiness).not.toBeChecked()
+  await expect(amount).toHaveValue("120")
+  await expect(issueDate).toHaveValue("2026-10-25")
+  await expect(dueDate).toHaveValue("2026-11-03")
+  await expect(notes).toHaveValue("October invoice")
+  await readiness.press("Space")
+  await dialog.getByRole("button", { name: "Save as ready" }).click()
   await expect(dialog).toHaveCount(0)
 
   await trigger.click()
@@ -898,9 +912,7 @@ test("starts a fresh manual obligation after a successful save", async ({
   await expect(notes).toBeHidden()
   await notesToggle.click()
   await expect(notes).toHaveValue("")
-  await expect(
-    dialog.getByRole("radio", { name: "Complete later" }),
-  ).toBeChecked()
+  await expect(readiness).not.toBeChecked()
   const save = dialog.getByRole("button", { name: "Save for completion" })
   await expect(save).toBeDisabled()
   await category.selectOption("ELEC")

@@ -28,6 +28,7 @@ from app.models.base import Base, get_datetime_utc
 
 if TYPE_CHECKING:
     from app.models.counterparty import Counterparty
+    from app.models.integration import Integration
     from app.models.ledger import Ledger
     from app.models.obligation import Obligation
 
@@ -265,6 +266,26 @@ class CategoryDataSchema(Base):
     )
 
     category: Mapped[Category] = relationship(back_populates="data_schemas")
+
+
+class CategoryDataSchemaProposal(Base):
+    __tablename__ = "category_data_schema_proposal"
+
+    category_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("category.id", ondelete="CASCADE"), primary_key=True
+    )
+    id: Mapped[uuid.UUID]
+    integration_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("integration.id", ondelete="CASCADE"), index=True
+    )
+    base_version: Mapped[int]
+    proposed_schema: Mapped[dict[str, object]] = mapped_column(JSONB)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    integration: Mapped[Integration] = relationship()
+
+    @property
+    def integration_name(self) -> str:
+        return self.integration.name
 
 
 Category._active_data_schema_version = column_property(

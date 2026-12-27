@@ -34,6 +34,22 @@ class CategoryDataSchemaNotFoundError(ApplicationError):
     pass
 
 
+class CategoryDataSchemaConflictError(ApplicationError):
+    def __init__(self, active_schema_version: int) -> None:
+        self.active_schema_version = active_schema_version
+        super().__init__(
+            f"Category already has a different schema (version {active_schema_version})"
+        )
+
+
+class CategoryDataSchemaAlreadyActiveError(ApplicationError):
+    pass
+
+
+class CategoryDataSchemaProposalStaleError(ApplicationError):
+    pass
+
+
 class CategoryDataValidationError(ApplicationError):
     pass
 

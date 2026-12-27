@@ -431,6 +431,7 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
             id: "manual",
             code: "WATR",
             name: "Water",
+            is_active: true,
             currency: "EUR",
             data_source_policy: "manual",
           },
@@ -438,6 +439,7 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
             id: "automatic",
             code: "AUTO",
             name: "Automatic",
+            is_active: true,
             currency: "PLN",
             data_source_policy: "automatic",
           },
@@ -486,8 +488,11 @@ test("create dialog shares value fields, keeps period bounds and refreshes the l
   await expect(saveIncomplete).toBeEnabled()
   await amount.fill("")
   await expect(saveIncomplete).toBeEnabled()
-  await dialog.getByRole("radio", { name: "Ready", exact: true }).check()
-  const submit = dialog.getByRole("button", { name: "Create as ready" })
+  const readiness = dialog.getByRole("switch", { name: "Ready to pay" })
+  await expect(readiness).not.toBeChecked()
+  await readiness.click()
+  await expect(readiness).toBeChecked()
+  const submit = dialog.getByRole("button", { name: "Save as ready" })
   await expect(submit).toBeDisabled()
   await expect(dialog.getByLabel("Current amount")).toHaveAccessibleDescription(
     "Enter an amount.",
@@ -561,6 +566,7 @@ test("a December Rent conflict preserves input and opens the existing obligation
             id: "rent",
             code: "RENT",
             name: "Rent",
+            is_active: true,
             currency: "EUR",
             data_source_policy: "manual",
           },

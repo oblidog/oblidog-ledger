@@ -140,7 +140,7 @@ export function ObligationActions({
                 onSelect={onCancel}
               >
                 <Ban />
-                {i18n.t("app:obligations.cancel")}
+                {i18n.t("app:obligations.mark_as_cancelled")}
               </DropdownMenuItem>
             ) : null}
             {canMarkPaid && !inlinePayment ? (

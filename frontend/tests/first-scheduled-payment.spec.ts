@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Locator, type Page, test } from "@playwright/test"
 import type { CategoryPublic, ObligationPublic } from "../src/client"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -470,6 +470,66 @@ test("preserves a dirty category form when another tab completes first-bill setu
   await page.keyboard.press("Escape")
   await confirmation.getByRole("button", { name: "Discard changes" }).click()
   await expect(guide).toHaveCount(0)
+})
+
+test("shows setup in the empty results area of obligations and categories", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockWorkspace(page, { emptyGroups: true, emptyCategories: true })
+  await page.goto(ledgerPath)
+
+  const empty = page.locator('[data-slot="empty"]')
+  const categoryLink = empty.getByRole("link", { name: "Categories" })
+  const expectSetupBelow = async (control: Locator) => {
+    await expect
+      .poll(async () => {
+        const [controlBox, setupBox] = await Promise.all([
+          control.boundingBox(),
+          empty.boundingBox(),
+        ])
+        return (
+          !!controlBox &&
+          !!setupBox &&
+          setupBox.y >= controlBox.y + controlBox.height
+        )
+      })
+      .toBe(true)
+  }
+  await expect(empty.getByRole("heading")).toHaveText("Add your first category")
+  await expectSetupBelow(page.getByRole("button", { name: "Clear all" }))
+  await expect(
+    page.getByRole("button", { name: "New obligation", exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByText("No obligations match these filters."),
+  ).toHaveCount(0)
+  await categoryLink.click()
+
+  const search = page.getByRole("textbox", { name: "Search name or code" })
+  await expect(empty.getByRole("heading")).toHaveText("Create your first group")
+  await expect(page.getByText("No results found.")).toHaveCount(0)
+  await search.fill("unknown")
+  await expectSetupBelow(
+    page.getByRole("combobox", { name: "Status", exact: true }),
+  )
+  const newGroup = page.getByRole("button", { name: "New group", exact: true })
+  await expect(newGroup).toHaveCount(1)
+  await expect(
+    empty.getByRole("button", { name: "New group", exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText("No results found.")).toHaveCount(0)
+
+  await newGroup.click()
+  const dialog = page.getByRole("dialog", { name: "Create category group" })
+  await dialog.getByLabel("Name", { exact: true }).fill(group.name)
+  await dialog
+    .getByRole("button", { name: "Create group", exact: true })
+    .click()
+  await expect(empty.getByRole("heading")).toHaveText("Add your first category")
+  await expect(
+    empty.getByRole("button", { name: "New category" }),
+  ).toBeVisible()
 })
 
 test("removes a newly created group from the first category form when it is archived", async ({

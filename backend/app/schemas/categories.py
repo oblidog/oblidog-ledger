@@ -1,11 +1,12 @@
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any, cast
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    field_serializer,
     model_serializer,
     model_validator,
 )
@@ -165,6 +166,34 @@ class CategoryDataSchemaCreate(BaseModel):
                 **{key: item for key, item in value.items() if key != "schema"},
             }
         return value
+
+
+class CategoryDataSchemaProposalCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    definition: dict[str, Any] = Field(alias="schema")
+    expected_active_version: int = Field(gt=0)
+
+
+class CategoryDataSchemaProposalApprove(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    proposal_id: uuid.UUID
+    expected_active_version: int = Field(gt=0)
+
+
+class CategoryDataSchemaProposalPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    base_version: int
+    proposed_schema: dict[str, Any]
+    submitted_at: datetime
+    integration_name: str
+
+    @field_serializer("submitted_at", when_used="json")
+    def serialize_submitted_at(self, value: datetime) -> datetime:
+        return value.astimezone(UTC)
 
 
 class CategoryDataSchemaPublic(BaseModel):

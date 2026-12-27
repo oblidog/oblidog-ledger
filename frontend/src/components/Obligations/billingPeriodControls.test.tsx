@@ -24,6 +24,7 @@ for (const [key, value] of Object.entries({
   HTMLFormElement: browser.HTMLFormElement,
   DocumentFragment: browser.DocumentFragment,
   HTMLSelectElement: browser.HTMLSelectElement,
+  EventTarget: browser.EventTarget,
   Event: browser.Event,
   Node: browser.Node,
   NodeFilter: browser.NodeFilter,
@@ -117,14 +118,12 @@ test("custom period filter rejects unsupported years", async () => {
   container()
   await act(async () => root!.render(<Filter value={[]} onChange={mock()} />))
   await act(async () =>
-    browser.document
-      .querySelector('[role="combobox"]')!
-      .dispatchEvent(
-        new browser.KeyboardEvent("keydown", {
-          key: "ArrowDown",
-          bubbles: true,
-        }),
-      ),
+    browser.document.querySelector('[role="combobox"]')!.dispatchEvent(
+      new browser.KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+      }),
+    ),
   )
   await act(async () => {
     const option = [
