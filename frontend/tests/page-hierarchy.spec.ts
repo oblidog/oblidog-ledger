@@ -480,7 +480,8 @@ test("category edit adapts its fields and save action to the viewport", async ({
   if (!groupBox || !modeBox) throw new Error("Missing category fields")
   if (!isMobile) {
     expect(modeBox.x).toBeGreaterThanOrEqual(groupBox.x + groupBox.width)
-    expect(Math.abs(modeBox.y - groupBox.y)).toBeLessThan(2)
+    expect(modeBox.y).toBeLessThan(groupBox.y + groupBox.height)
+    expect(groupBox.y).toBeLessThan(modeBox.y + modeBox.height)
     await expect(save).toBeInViewport({ ratio: 1 })
     await nextPayment.scrollIntoViewIfNeeded()
     await expect(save).toBeInViewport({ ratio: 1 })

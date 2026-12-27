@@ -12,12 +12,13 @@ from httpx2 import Response
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.domain import BillingPeriod
+from app.domain import BillingPeriod, LedgerAccessRole
 from app.models import Category, Ledger
 from app.use_cases import categories as category_use_cases
+from app.use_cases import ledgers as ledger_use_cases
 from app.use_cases import obligations as obligation_use_cases
 from tests.utils.ledger_domain import create_category_tree
-from tests.utils.user import authentication_token_from_email
+from tests.utils.user import authentication_token_from_email, create_random_user
 
 
 def _create_integration(
@@ -350,6 +351,219 @@ def test_integration_rejects_invalid_category_schemas(
     assert response.status_code == 422, response.text
     assert response.json()["code"] == "category_schema_invalid"
     assert client.get(url, headers=headers).status_code == 404
+
+
+def test_schema_proposal_requires_user_approval_and_preserves_history(
+    client: TestClient, db: Session
+) -> None:
+    created, owner, ledger, category = _create_integration(client, db)
+    runner = {"Authorization": f"Bearer {created['connection_key']}"}
+    root = f"{settings.API_V1_STR}/integration/category"
+    category_url = f"{settings.API_V1_STR}/ledgers/{ledger.id}/categories/{category.id}"
+    review_url = f"{category_url}/data-schema-proposal"
+    initial = {"type": "object", "properties": {"reading": {"type": "number"}}}
+    proposed = {**initial, "required": ["reading"]}
+
+    assert (
+        client.put(
+            f"{root}/schema", headers=runner, json={"schema": initial}
+        ).status_code
+        == 201
+    )
+    snapshot = {"observed_at": "2026-08-01T10:00:00Z", "data": {}}
+    old_record = client.post(f"{root}/data-records", headers=runner, json=snapshot)
+    assert old_record.status_code == 200
+    assert old_record.json()["schema_version"] == 1
+
+    assert client.get(review_url, headers=owner).json() is None
+    submission = {"schema": proposed, "expected_active_version": 1}
+    submitted = client.put(f"{root}/schema-proposal", headers=runner, json=submission)
+    assert submitted.status_code == 200, submitted.text
+    proposal = submitted.json()
+    assert proposal["integration_name"] == "Meter"
+    assert proposal["base_version"] == 1
+    assert proposal["proposed_schema"] == proposed
+    assert (
+        client.put(f"{root}/schema-proposal", headers=runner, json=submission).json()
+        == proposal
+    )
+    assert client.get(review_url, headers=owner).json() == proposal
+    assert client.get(f"{root}/schema", headers=runner).json()["schema"] == initial
+
+    _, foreign_owner, _, _ = _create_integration(client, db)
+    approval = {"proposal_id": proposal["id"], "expected_active_version": 1}
+    assert client.get(review_url, headers=foreign_owner).status_code == 404
+    assert (
+        client.post(
+            f"{review_url}/approve", headers=foreign_owner, json=approval
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(f"{review_url}/approve", headers=runner, json=approval).status_code
+        == 403
+    )
+
+    for role in (LedgerAccessRole.VIEWER, LedgerAccessRole.EDITOR):
+        user = create_random_user(db)
+        ledger_use_cases.share_ledger(
+            session=db, ledger_id=ledger.id, target_user_id=user.id, role=role
+        )
+        headers = authentication_token_from_email(
+            client=client, email=user.email, db=db
+        )
+        assert client.get(review_url, headers=headers).json() == proposal
+        approved = client.post(f"{review_url}/approve", headers=headers, json=approval)
+        if role is LedgerAccessRole.VIEWER:
+            assert approved.status_code == 404
+
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["schema"] == proposed
+    assert approved.json()["version"] == 2
+    assert client.get(review_url, headers=owner).json() is None
+
+    retry = client.post(f"{review_url}/approve", headers=owner, json=approval)
+    assert retry.status_code == 409
+    assert retry.json()["code"] == "category_schema_proposal_stale"
+    assert (
+        client.post(f"{root}/data-records", headers=runner, json=snapshot).status_code
+        == 422
+    )
+
+    snapshot["data"] = {"reading": 5}
+    record = client.post(f"{root}/data-records", headers=runner, json=snapshot)
+    assert record.status_code == 200
+    assert record.json()["schema_version"] == 2
+    history = client.get(f"{root}/data-records", headers=runner).json()["data"]
+    assert {item["id"]: item["schema_version"] for item in history} == {
+        old_record.json()["id"]: 1,
+        record.json()["id"]: 2,
+    }
+
+
+def test_only_submitting_integration_can_withdraw_its_pending_schema_proposal(
+    client: TestClient, db: Session
+) -> None:
+    created, owner, ledger, category = _create_integration(client, db)
+    runner = {"Authorization": f"Bearer {created['connection_key']}"}
+    root = f"{settings.API_V1_STR}/integration/category"
+    ledger_url = f"{settings.API_V1_STR}/ledgers/{ledger.id}"
+    review_url = f"{ledger_url}/categories/{category.id}/data-schema-proposal"
+    initial = {"type": "object"}
+    rollback = {"schema": initial, "expected_active_version": 1}
+
+    registered = client.put(f"{root}/schema", headers=runner, json={"schema": initial})
+    assert registered.status_code == 201
+    submitted = client.put(
+        f"{root}/schema-proposal",
+        headers=runner,
+        json={**rollback, "schema": {**initial, "title": "Next schema"}},
+    )
+    assert submitted.status_code == 200
+    proposal = submitted.json()
+
+    other = client.post(
+        f"{ledger_url}/integrations",
+        headers=owner,
+        json={"name": "Other source", "category_id": str(category.id)},
+    )
+    assert other.status_code == 201
+    other_runner = {"Authorization": f"Bearer {other.json()['connection_key']}"}
+    untouched = client.put(
+        f"{root}/schema-proposal", headers=other_runner, json=rollback
+    )
+    assert untouched.status_code == 409
+    assert untouched.json()["code"] == "category_schema_already_active"
+    assert client.get(review_url, headers=owner).json() == proposal
+
+    withdrawn = client.put(f"{root}/schema-proposal", headers=runner, json=rollback)
+    assert withdrawn.status_code == 204
+    assert withdrawn.content == b""
+    assert client.get(review_url, headers=owner).json() is None
+
+    stale = client.post(
+        f"{review_url}/approve",
+        headers=owner,
+        json={"proposal_id": proposal["id"], "expected_active_version": 1},
+    )
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "category_schema_proposal_stale"
+    assert client.get(f"{root}/schema", headers=runner).json() == registered.json()
+
+
+def test_schema_proposal_cannot_be_approved_after_replacement_or_manual_update(
+    client: TestClient, db: Session
+) -> None:
+    created, owner, ledger, category = _create_integration(client, db)
+    runner = {"Authorization": f"Bearer {created['connection_key']}"}
+    root = f"{settings.API_V1_STR}/integration/category"
+    category_url = f"{settings.API_V1_STR}/ledgers/{ledger.id}/categories/{category.id}"
+    review_url = f"{category_url}/data-schema-proposal"
+    initial = {"type": "object"}
+    schema = {**initial, "title": "First"}
+    submission = {"schema": schema, "expected_active_version": 1}
+
+    missing = client.put(f"{root}/schema-proposal", headers=runner, json=submission)
+    assert missing.status_code == 409
+    assert missing.json()["code"] == "category_schema_not_configured"
+    assert (
+        client.put(
+            f"{root}/schema", headers=runner, json={"schema": initial}
+        ).status_code
+        == 201
+    )
+
+    unchanged = client.put(
+        f"{root}/schema-proposal",
+        headers=runner,
+        json={**submission, "schema": initial},
+    )
+    assert unchanged.status_code == 409
+    assert unchanged.json()["code"] == "category_schema_already_active"
+    invalid = client.put(
+        f"{root}/schema-proposal",
+        headers=runner,
+        json={**submission, "schema": {"type": "array"}},
+    )
+    assert invalid.status_code == 422
+
+    first = client.put(f"{root}/schema-proposal", headers=runner, json=submission)
+    assert first.status_code == 200
+    replacement = client.put(
+        f"{root}/schema-proposal",
+        headers=runner,
+        json={**submission, "schema": {**schema, "title": "Second"}},
+    )
+    assert replacement.status_code == 200
+    assert first.json()["id"] != replacement.json()["id"]
+
+    obsolete = client.post(
+        f"{review_url}/approve",
+        headers=owner,
+        json={"proposal_id": first.json()["id"], "expected_active_version": 1},
+    )
+    assert obsolete.status_code == 409
+
+    manual = client.post(
+        f"{category_url}/data-schema",
+        headers=owner,
+        json={"schema": {**initial, "title": "Manual"}},
+    )
+    assert manual.status_code == 200
+    assert manual.json()["version"] == 2
+    stale = client.post(
+        f"{review_url}/approve",
+        headers=owner,
+        json={"proposal_id": replacement.json()["id"], "expected_active_version": 1},
+    )
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "category_schema_proposal_stale"
+    stale_submission = client.put(
+        f"{root}/schema-proposal", headers=runner, json=submission
+    )
+    assert stale_submission.status_code == 409
+    assert stale_submission.json()["params"] == {"active_schema_version": 2}
+    assert client.get(f"{root}/schema", headers=runner).json() == manual.json()
 
 
 def test_integration_derives_category_data_and_component_source_from_context(

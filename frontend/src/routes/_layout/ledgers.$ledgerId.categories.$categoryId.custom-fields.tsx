@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { useLedgerCanEdit } from "@/hooks/useLedgerCanEdit"
 import { i18n } from "@/i18n"
 
 export const Route = createFileRoute(
@@ -27,6 +28,8 @@ function CategoryCustomFields() {
   useTranslation()
 
   const { ledgerId, categoryId } = Route.useParams()
+  const { appConfig } = Route.useRouteContext()
+  const canEdit = useLedgerCanEdit(ledgerId)
   const { data: categories } = useSuspenseQuery({
     queryFn: () =>
       CategoriesService.readCategories({ ledgerId, includeArchived: true }),
@@ -62,6 +65,9 @@ function CategoryCustomFields() {
           <CategoryCustomFieldsBuilder
             ledgerId={ledgerId}
             category={category}
+            canApproveProposal={
+              canEdit && (!appConfig.is_demo || appConfig.demo_writes_enabled)
+            }
           />
         </CardContent>
       </Card>

@@ -3,6 +3,7 @@ from app.models.category import (
     Category,
     CategoryDataRecord,
     CategoryDataSchema,
+    CategoryDataSchemaProposal,
     CategoryGroup,
 )
 from app.models.counterparty import Counterparty
@@ -21,6 +22,7 @@ __all__ = [
     "Category",
     "CategoryDataRecord",
     "CategoryDataSchema",
+    "CategoryDataSchemaProposal",
     "CategoryGroup",
     "Counterparty",
     "Integration",

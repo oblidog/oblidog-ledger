@@ -37,10 +37,15 @@ from app.schemas import (
     ObligationPublic,
     ObligationsPublic,
 )
+from app.schemas.categories import (
+    CategoryDataSchemaProposalCreate,
+    CategoryDataSchemaProposalPublic,
+)
 from app.use_cases import categories as category_use_cases
 from app.use_cases import category_data_records as record_use_cases
 from app.use_cases import obligations as obligation_use_cases
 from app.use_cases.exceptions import (
+    CategoryDataSchemaAlreadyActiveError,
     CategoryDataSchemaConflictError,
     CategoryDataSchemaNotFoundError,
     CategoryDataValidationError,
@@ -235,6 +240,63 @@ def ensure_integration_category_data_schema(
     if not created:
         response.status_code = status.HTTP_200_OK
     return _to_category_data_schema_public(category_schema)
+
+
+@router.put(
+    "/category/schema-proposal",
+    response_model=CategoryDataSchemaProposalPublic,
+    responses={204: {"description": "The integration withdrew its pending proposal"}},
+)
+def propose_integration_category_data_schema(
+    proposal_in: CategoryDataSchemaProposalCreate,
+    context: ApiContext = Depends(require_scope("ledger:write")),
+) -> CategoryDataSchemaProposalPublic | Response:
+    """Submit a schema update for user approval in the credential-bound category."""
+    try:
+        proposal = category_use_cases.propose_category_data_schema(
+            session=context.session,
+            ledger_id=context.ledger.id,
+            category_id=context.category.id,
+            integration_id=context.integration.id,
+            expected_active_version=proposal_in.expected_active_version,
+            schema=proposal_in.definition,
+        )
+    except CategoryNotFoundError as exc:
+        raise HTTPException(
+            code="category_not_found", status_code=404, detail="Category not found"
+        ) from exc
+    except CategoryDataSchemaNotFoundError as exc:
+        raise HTTPException(
+            code="category_schema_not_configured",
+            status_code=409,
+            detail="Register the initial category data schema first",
+        ) from exc
+    except InvalidCategoryDataSchemaError as exc:
+        raise HTTPException(
+            code="category_schema_invalid",
+            status_code=422,
+            detail=f"Invalid JSON Schema: {exc}",
+        ) from exc
+    except CategoryDataSchemaConflictError as exc:
+        raise HTTPException(
+            code="category_schema_conflict",
+            status_code=409,
+            detail="The active category data schema version has changed",
+            params={"active_schema_version": exc.active_schema_version},
+        ) from exc
+    except CategoryDataSchemaAlreadyActiveError as exc:
+        raise HTTPException(
+            code="category_schema_already_active",
+            status_code=409,
+            detail="The proposed category data schema is already active",
+        ) from exc
+    if proposal is None:
+        context.session.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    response = CategoryDataSchemaProposalPublic.model_validate(proposal)
+    context.session.commit()
+    return response
 
 
 _OBLIGATION_PERIOD_PATTERN = re.compile(r"(?P<year>\d{4})-(?P<month>\d{2})")

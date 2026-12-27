@@ -127,6 +127,12 @@ export const AnalyticsService = {
   ),
 }
 export const CategoriesService = {
+  approveCategoryDataSchemaProposal: request(
+    generated.CategoriesService.approveCategoryDataSchemaProposal<true>,
+  ),
+  readCategoryDataSchemaProposal: request(
+    generated.CategoriesService.readCategoryDataSchemaProposal<true>,
+  ),
   previewPaymentSchedule: request(
     generated.CategoriesService.previewPaymentSchedule<true>,
   ),
