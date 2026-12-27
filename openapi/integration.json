@@ -52,6 +52,7 @@
               "category_schema_not_found",
               "category_schema_not_configured",
               "category_schema_invalid",
+              "category_schema_conflict",
               "category_schema_incompatible",
               "category_data_invalid",
               "category_data_not_found",
@@ -193,6 +194,21 @@
           "count"
         ],
         "title": "CategoryDataRecordsPublic",
+        "type": "object"
+      },
+      "CategoryDataSchemaCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "additionalProperties": true,
+            "title": "Definition",
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema"
+        ],
+        "title": "CategoryDataSchemaCreate",
         "type": "object"
       },
       "CategoryDataSchemaPublic": {
@@ -394,6 +410,7 @@
               "category_schema_not_found",
               "category_schema_not_configured",
               "category_schema_invalid",
+              "category_schema_conflict",
               "category_schema_incompatible",
               "category_data_invalid",
               "category_data_not_found",
@@ -1983,6 +2000,141 @@
           }
         ],
         "summary": "Read Integration Category Data Schema",
+        "tags": [
+          "integration"
+        ]
+      },
+      "put": {
+        "description": "Register the initial schema for the credential-bound category.",
+        "operationId": "integration-ensure_integration_category_data_schema",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryDataSchemaCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDataSchemaPublic"
+                }
+              }
+            },
+            "description": "The active schema already matches the submitted definition"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDataSchemaPublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "IntegrationApiKey": []
+          }
+        ],
+        "summary": "Ensure Integration Category Data Schema",
         "tags": [
           "integration"
         ]

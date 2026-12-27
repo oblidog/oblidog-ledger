@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from datetime import date, datetime
@@ -20,6 +21,7 @@ from app.models import (
 )
 from app.services import categories as category_service
 from app.use_cases.exceptions import (
+    CategoryDataSchemaConflictError,
     CategoryDataSchemaNotFoundError,
     CategoryDataValidationError,
     CategoryGroupArchivedError,
@@ -114,15 +116,21 @@ def get_category_data_schema(
     *, session: Session, ledger_id: uuid.UUID, category_id: uuid.UUID
 ) -> CategoryDataSchema:
     _require_category(session=session, ledger_id=ledger_id, category_id=category_id)
-    schema = session.scalar(
+    schema = _find_active_category_data_schema(session=session, category_id=category_id)
+    if schema is None:
+        raise CategoryDataSchemaNotFoundError
+    return schema
+
+
+def _find_active_category_data_schema(
+    *, session: Session, category_id: uuid.UUID
+) -> CategoryDataSchema | None:
+    return session.scalar(
         select(CategoryDataSchema).where(
             CategoryDataSchema.category_id == category_id,
             CategoryDataSchema.is_active.is_(True),
         )
     )
-    if schema is None:
-        raise CategoryDataSchemaNotFoundError
-    return schema
 
 
 def set_category_data_schema(
@@ -136,21 +144,78 @@ def set_category_data_schema(
         session=session, ledger_id=ledger_id, category_id=category_id, for_update=True
     )
     _validate_schema(schema)
-    current_schema = session.scalar(
-        select(CategoryDataSchema).where(
-            CategoryDataSchema.category_id == category_id,
-            CategoryDataSchema.is_active.is_(True),
-        )
+    current_schema = _find_active_category_data_schema(
+        session=session, category_id=category_id
     )
+    if current_schema is not None:
+        current_schema.is_active = False
+        session.flush()
+    return _save_category_data_schema_version(
+        session=session, category_id=category_id, schema=schema
+    )
+
+
+def ensure_category_data_schema(
+    *,
+    session: Session,
+    ledger_id: uuid.UUID,
+    category_id: uuid.UUID,
+    schema: dict[str, Any],
+) -> tuple[CategoryDataSchema, bool]:
+    """Register the first schema or return the matching active version."""
+    _validate_schema(schema)
+    _require_category(
+        session=session, ledger_id=ledger_id, category_id=category_id, for_update=True
+    )
+    current_schema = _find_active_category_data_schema(
+        session=session, category_id=category_id
+    )
+    if current_schema is not None:
+        if json.dumps(current_schema.schema, sort_keys=True) != json.dumps(
+            schema, sort_keys=True
+        ):
+            raise CategoryDataSchemaConflictError(current_schema.version)
+        return current_schema, False
+
+    _require_local_schema_references(schema)
+    return (
+        _save_category_data_schema_version(
+            session=session, category_id=category_id, schema=schema
+        ),
+        True,
+    )
+
+
+def _require_local_schema_references(schema: dict[str, Any]) -> None:
+    # An integration-supplied schema must not trigger remote retrieval during validation.
+    pending: list[Any] = [schema]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            for keyword in ("$ref", "$dynamicRef", "$recursiveRef"):
+                reference = node.get(keyword)
+                if (
+                    isinstance(reference, str)
+                    and reference
+                    and not reference.startswith("#")
+                ):
+                    raise InvalidCategoryDataSchemaError(
+                        f"{keyword} must refer to the same schema document"
+                    )
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
+
+
+def _save_category_data_schema_version(
+    *, session: Session, category_id: uuid.UUID, schema: dict[str, Any]
+) -> CategoryDataSchema:
     latest_version = session.scalar(
         select(CategoryDataSchema.version)
         .where(CategoryDataSchema.category_id == category_id)
         .order_by(CategoryDataSchema.version.desc())
         .limit(1)
     )
-    if current_schema is not None:
-        current_schema.is_active = False
-        session.flush()
     category_schema = CategoryDataSchema(
         category_id=category_id,
         version=(latest_version or 0) + 1,
