@@ -380,6 +380,7 @@ def test_schema_proposal_requires_user_approval_and_preserves_history(
     submitted = client.put(f"{root}/schema-proposal", headers=runner, json=submission)
     assert submitted.status_code == 200, submitted.text
     proposal = submitted.json()
+    assert proposal["integration_id"] == created["integration"]["id"]
     assert proposal["integration_name"] == "Meter"
     assert proposal["base_version"] == 1
     assert proposal["proposed_schema"] == proposed

@@ -432,10 +432,12 @@ export function CategoryCustomFieldsBuilder({
   ledgerId,
   category,
   canApproveProposal,
+  showProposal,
 }: {
   ledgerId: string
   category: CategoryPublic
   canApproveProposal: boolean
+  showProposal?: boolean
 }) {
   useTranslation()
 
@@ -733,6 +735,7 @@ export function CategoryCustomFieldsBuilder({
         canApprove={canApproveProposal}
         hasDraft={hasUnsavedChanges || jsonDirty}
         pending={saveSchema.isPending}
+        initiallyOpen={showProposal}
         onApprove={saveSchema.mutate}
       />
       <div className="mb-4 flex flex-wrap gap-2">

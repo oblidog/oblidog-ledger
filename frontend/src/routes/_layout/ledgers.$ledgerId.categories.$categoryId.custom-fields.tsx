@@ -18,6 +18,8 @@ import { i18n } from "@/i18n"
 export const Route = createFileRoute(
   "/_layout/ledgers/$ledgerId/categories/$categoryId/custom-fields",
 )({
+  validateSearch: (search): { reviewProposal?: true } =>
+    search.reviewProposal === true ? { reviewProposal: true } : {},
   component: CategoryCustomFields,
   head: () => ({
     meta: [{ title: i18n.t("app:categories.custom_fields_oblidog") }],
@@ -28,6 +30,7 @@ function CategoryCustomFields() {
   useTranslation()
 
   const { ledgerId, categoryId } = Route.useParams()
+  const { reviewProposal } = Route.useSearch()
   const { appConfig } = Route.useRouteContext()
   const canEdit = useLedgerCanEdit(ledgerId)
   const { data: categories } = useSuspenseQuery({
@@ -65,6 +68,7 @@ function CategoryCustomFields() {
           <CategoryCustomFieldsBuilder
             ledgerId={ledgerId}
             category={category}
+            showProposal={reviewProposal}
             canApproveProposal={
               canEdit && (!appConfig.is_demo || appConfig.demo_writes_enabled)
             }

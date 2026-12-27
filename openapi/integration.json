@@ -245,6 +245,11 @@
             "title": "Id",
             "type": "string"
           },
+          "integration_id": {
+            "format": "uuid",
+            "title": "Integration Id",
+            "type": "string"
+          },
           "integration_name": {
             "title": "Integration Name",
             "type": "string"
@@ -265,6 +270,7 @@
           "base_version",
           "proposed_schema",
           "submitted_at",
+          "integration_id",
           "integration_name"
         ],
         "title": "CategoryDataSchemaProposalPublic",

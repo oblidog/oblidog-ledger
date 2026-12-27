@@ -891,6 +891,11 @@ export const CategoryDataSchemaProposalPublicSchema = {
             format: 'date-time',
             title: 'Submitted At'
         },
+        integration_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Integration Id'
+        },
         integration_name: {
             type: 'string',
             title: 'Integration Name'
@@ -902,6 +907,7 @@ export const CategoryDataSchemaProposalPublicSchema = {
         'base_version',
         'proposed_schema',
         'submitted_at',
+        'integration_id',
         'integration_name'
     ],
     title: 'CategoryDataSchemaProposalPublic'
