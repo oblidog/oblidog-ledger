@@ -60,7 +60,7 @@ The main contextual operations are:
 | --- | --- |
 | Read or create structured category observations | `GET` / `POST /api/v1/integration/category/data-records` |
 | Read the latest observation | `GET /api/v1/integration/category/data-records/latest` |
-| Read the active category schema | `GET /api/v1/integration/category/schema` |
+| Read or register the initial category schema | `GET` / `PUT /api/v1/integration/category/schema` |
 | List obligations in this category | `GET /api/v1/integration/obligations` |
 | Read or update one billing period | `GET` / `PATCH /api/v1/integration/obligations/{period}` |
 | Upsert a bill component | `PUT /api/v1/integration/obligations/{period}/components/upsert` |
@@ -76,6 +76,34 @@ Component upsert returns `{ "component": ..., "result": ... }`, where `result`
 is `created`, `updated`, or `unchanged`. An identical retry is unchanged and
 does not add an obligation action entry. A category observation with the same
 source and external ID is also idempotent.
+
+## Register the initial category schema
+
+Use the connection key and send the snapshot's JSON Schema as the `schema`
+property in `PUT /api/v1/integration/category/schema`.
+
+```json
+{
+  "schema": {
+    "type": "object",
+    "properties": {"reading": {"type": "number"}},
+    "required": ["reading"],
+    "additionalProperties": false
+  }
+}
+```
+
+- `201 Created` returns the registered schema, version and creation timestamp.
+- `200 OK` returns the active schema when the definitions match. Whitespace and
+  object key order do not affect the comparison.
+- `409 category_schema_conflict` returns `params.active_schema_version` when a
+  different schema is already active. Review the active definition in Custom
+  fields before retrying. This request never replaces an active schema.
+- `422 category_schema_invalid` returns a validation error for an invalid
+  definition. References in a new definition must resolve to valid schemas
+  within the document. Recursive references must descend into the data.
+
+After registration, send observations to `POST /api/v1/integration/category/data-records`.
 
 ## Report a run
 

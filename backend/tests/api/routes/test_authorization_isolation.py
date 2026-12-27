@@ -635,6 +635,7 @@ def test_integration_data_write_rejects_scope_overrides(
         "obligation_read",
         "records_read",
         "schema_read",
+        "schema_register",
         "data",
         "component",
         "run_start",
@@ -662,6 +663,7 @@ def test_inactive_integration_keys_do_not_read_or_write(
         "obligation_read": ("GET", "/obligations/2026-11", None),
         "records_read": ("GET", "/category/data-records", None),
         "schema_read": ("GET", "/category/schema", None),
+        "schema_register": ("PUT", "/category/schema", {"schema": {"type": "object"}}),
         "data": (
             "POST",
             "/category/data-records",

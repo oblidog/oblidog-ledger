@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from threading import Barrier
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -197,6 +200,156 @@ def test_integration_rejects_invalid_obligation_periods(
         )
         assert response.status_code == 422
         assert response.json()["detail"] == "Invalid obligation period"
+
+
+def test_integration_registers_initial_schema_and_writes_snapshot(
+    client: TestClient, db: Session
+) -> None:
+    created, owner_headers, ledger, category = _create_integration(client, db)
+    headers = {"Authorization": f"Bearer {created['connection_key']}"}
+    url = f"{settings.API_V1_STR}/integration/category/schema"
+    schema = {
+        "type": "object",
+        "$defs": {"reading": {"type": "number", "maximum": 1e20}},
+        "properties": {"reading": {"$ref": "#/$defs/reading"}},
+        "required": ["reading"],
+        "additionalProperties": False,
+    }
+    rejected = client.put(
+        url, headers=headers, json={"schema": schema, "category_id": str(uuid.uuid4())}
+    )
+    assert rejected.status_code == 422
+
+    response = client.put(url, headers=headers, json={"schema": schema})
+    assert response.status_code == 201, response.text
+    registered = response.json()
+    assert registered["schema"] == schema
+    assert isinstance(registered["schema"]["$defs"]["reading"]["maximum"], int)
+    assert registered["version"] == 1
+    assert registered["is_active"] is True
+
+    retried = client.put(
+        url, headers=headers, json={"schema": dict(reversed(list(schema.items())))}
+    )
+    assert retried.status_code == 200, retried.text
+    assert retried.json() == registered
+
+    snapshot = client.post(
+        f"{settings.API_V1_STR}/integration/category/data-records",
+        headers=headers,
+        json={"observed_at": "2026-08-01T10:00:00Z", "data": {"reading": 10}},
+    )
+    assert snapshot.status_code == 200, snapshot.text
+    assert snapshot.json()["schema_version"] == 1
+
+    conflict = client.put(
+        url, headers=headers, json={"schema": {**schema, "title": "New title"}}
+    )
+    assert conflict.status_code == 409, conflict.text
+    assert conflict.json()["code"] == "category_schema_conflict"
+    assert conflict.json()["params"] == {"active_schema_version": 1}
+
+    history = client.get(
+        f"{settings.API_V1_STR}/ledgers/{ledger.id}/categories/{category.id}/data-schemas",
+        headers=owner_headers,
+    )
+    assert history.status_code == 200
+    assert history.json() == {"data": [registered], "count": 1}
+
+    other, _, _, _ = _create_integration(client, db)
+    other_headers = {"Authorization": f"Bearer {other['connection_key']}"}
+    assert client.get(url, headers=other_headers).status_code == 404
+
+
+def test_concurrent_integration_schema_registration_creates_one_version(
+    client: TestClient, db: Session
+) -> None:
+    created, _, _, _ = _create_integration(client, db)
+    headers = {"Authorization": f"Bearer {created['connection_key']}"}
+    url = f"{settings.API_V1_STR}/integration/category/schema"
+    ready = Barrier(2, timeout=5)
+
+    def register_schema() -> Response:
+        ready.wait()
+        return client.put(url, headers=headers, json={"schema": {"type": "object"}})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        requests = [pool.submit(register_schema) for _ in range(2)]
+        responses = [request.result(timeout=10) for request in requests]
+
+    assert sorted(response.status_code for response in responses) == [200, 201]
+    first, second = responses
+    assert first.json() == second.json()
+    assert first.json()["version"] == 1
+
+
+def test_integration_accepts_schema_that_recurses_into_properties(
+    client: TestClient, db: Session
+) -> None:
+    created, _, _, _ = _create_integration(client, db)
+    headers = {"Authorization": f"Bearer {created['connection_key']}"}
+    response = client.put(
+        f"{settings.API_V1_STR}/integration/category/schema",
+        headers=headers,
+        json={
+            "schema": {
+                "type": "object",
+                "$ref": "#/$defs/node",
+                "$defs": {
+                    "node": {
+                        "type": "object",
+                        "properties": {"child": {"$ref": "#/$defs/node"}},
+                    }
+                },
+            }
+        },
+    )
+    assert response.status_code == 201, response.text
+
+    snapshot = client.post(
+        f"{settings.API_V1_STR}/integration/category/data-records",
+        headers=headers,
+        json={"observed_at": "2026-08-01T10:00:00Z", "data": {"child": {"child": {}}}},
+    )
+    assert snapshot.status_code == 200, snapshot.text
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        {"type": "array"},
+        {"type": "object", "required": "reading"},
+        {"type": "object", "$ref": "#"},
+        {"type": "object", "allOf": [{"$ref": "#"}]},
+        {
+            "type": "object",
+            "$ref": "#/$defs/first",
+            "$defs": {
+                "first": {"$ref": "#/$defs/second"},
+                "second": {"$ref": "#/$defs/first"},
+            },
+        },
+        {"type": "object", "required": ["reading"], "$ref": "#/required/x"},
+        {"type": "object", "examples": [{"type": 5}], "$ref": "#/examples/0"},
+        {"type": "object", "properties": {"reading": {"$ref": "#/$defs/missing"}}},
+        {"type": "object", "properties": {"reading": {"$ref": "#missing"}}},
+        {
+            "type": "object",
+            "properties": {"reading": {"$ref": "https://example.com/schema.json"}},
+        },
+    ],
+)
+def test_integration_rejects_invalid_category_schemas(
+    client: TestClient, db: Session, schema: dict[str, Any]
+) -> None:
+    created, _, _, _ = _create_integration(client, db)
+    headers = {"Authorization": f"Bearer {created['connection_key']}"}
+    url = f"{settings.API_V1_STR}/integration/category/schema"
+
+    response = client.put(url, headers=headers, json={"schema": schema})
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "category_schema_invalid"
+    assert client.get(url, headers=headers).status_code == 404
 
 
 def test_integration_derives_category_data_and_component_source_from_context(

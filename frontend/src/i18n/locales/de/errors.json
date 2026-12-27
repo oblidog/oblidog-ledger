@@ -42,6 +42,7 @@
   "category_schema_not_found": "Kategoriedatenschema nicht gefunden",
   "category_schema_not_configured": "Das Kategoriedatenschema ist nicht konfiguriert",
   "category_schema_invalid": "Das JSON-Schema ist ungültig",
+  "category_schema_conflict": "Für die Kategorie ist bereits ein anderes Datenschema aktiv",
   "category_schema_incompatible": "Das Schema ist mit bestehenden Kategoriedaten nicht kompatibel",
   "category_data_invalid": "Die Daten entsprechen nicht dem Kategorieschema",
   "category_data_not_found": "Kategoriedatensätze nicht gefunden",

@@ -50,6 +50,7 @@ ErrorCode = Literal[
     "category_schema_not_found",
     "category_schema_not_configured",
     "category_schema_invalid",
+    "category_schema_conflict",
     "category_schema_incompatible",
     "category_data_invalid",
     "category_data_not_found",

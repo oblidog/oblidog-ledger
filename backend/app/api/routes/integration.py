@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from app.api.deps import ApiContext, require_scope
 from app.api.routes.categories import (
@@ -26,6 +26,7 @@ from app.domain import (
 from app.schemas import (
     CategoryDataRecordPublic,
     CategoryDataRecordsPublic,
+    CategoryDataSchemaCreate,
     CategoryDataSchemaPublic,
     IntegrationCategoryDataRecordCreate,
     IntegrationObligationComponentUpsert,
@@ -40,9 +41,11 @@ from app.use_cases import categories as category_use_cases
 from app.use_cases import category_data_records as record_use_cases
 from app.use_cases import obligations as obligation_use_cases
 from app.use_cases.exceptions import (
+    CategoryDataSchemaConflictError,
     CategoryDataSchemaNotFoundError,
     CategoryDataValidationError,
     CategoryNotFoundError,
+    InvalidCategoryDataSchemaError,
     ObligationInvalidLifecycleError,
     ObligationNotFoundError,
     ObligationReadOnlyError,
@@ -185,6 +188,52 @@ def read_integration_category_data_schema(
             status_code=404,
             detail="Category data schema not found",
         ) from caught_error
+    return _to_category_data_schema_public(category_schema)
+
+
+@router.put(
+    "/category/schema",
+    response_model=CategoryDataSchemaPublic,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        200: {
+            "model": CategoryDataSchemaPublic,
+            "description": "The active schema already matches the submitted definition",
+        }
+    },
+)
+def ensure_integration_category_data_schema(
+    category_schema_in: CategoryDataSchemaCreate,
+    response: Response,
+    context: ApiContext = Depends(require_scope("ledger:write")),
+) -> CategoryDataSchemaPublic:
+    """Register the initial schema for the credential-bound category."""
+    try:
+        category_schema, created = category_use_cases.ensure_category_data_schema(
+            session=context.session,
+            ledger_id=context.ledger.id,
+            category_id=context.category.id,
+            schema=category_schema_in.definition,
+        )
+    except CategoryNotFoundError as caught_error:
+        raise HTTPException(
+            code="category_not_found", status_code=404, detail="Category not found"
+        ) from caught_error
+    except InvalidCategoryDataSchemaError as exc:
+        raise HTTPException(
+            code="category_schema_invalid",
+            status_code=422,
+            detail=f"Invalid JSON Schema: {exc}",
+        ) from exc
+    except CategoryDataSchemaConflictError as exc:
+        raise HTTPException(
+            code="category_schema_conflict",
+            status_code=409,
+            detail=str(exc),
+            params={"active_schema_version": exc.active_schema_version},
+        ) from exc
+    if not created:
+        response.status_code = status.HTTP_200_OK
     return _to_category_data_schema_public(category_schema)
 
 
