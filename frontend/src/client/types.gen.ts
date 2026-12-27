@@ -453,6 +453,10 @@ export type CategoryDataSchemaProposalPublic = {
      */
     submitted_at: string;
     /**
+     * Integration Id
+     */
+    integration_id: string;
+    /**
      * Integration Name
      */
     integration_name: string;

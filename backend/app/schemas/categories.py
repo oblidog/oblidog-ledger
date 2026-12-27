@@ -189,6 +189,7 @@ class CategoryDataSchemaProposalPublic(BaseModel):
     base_version: int
     proposed_schema: dict[str, Any]
     submitted_at: datetime
+    integration_id: uuid.UUID
     integration_name: str
 
     @field_serializer("submitted_at", when_used="json")
