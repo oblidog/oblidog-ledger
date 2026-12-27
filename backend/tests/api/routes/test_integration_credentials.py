@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -210,7 +210,7 @@ def test_integration_registers_initial_schema_and_writes_snapshot(
     url = f"{settings.API_V1_STR}/integration/category/schema"
     schema = {
         "type": "object",
-        "$defs": {"reading": {"type": "number"}},
+        "$defs": {"reading": {"type": "number", "maximum": 1e20}},
         "properties": {"reading": {"$ref": "#/$defs/reading"}},
         "required": ["reading"],
         "additionalProperties": False,
@@ -224,6 +224,7 @@ def test_integration_registers_initial_schema_and_writes_snapshot(
     assert response.status_code == 201, response.text
     registered = response.json()
     assert registered["schema"] == schema
+    assert isinstance(registered["schema"]["$defs"]["reading"]["maximum"], int)
     assert registered["version"] == 1
     assert registered["is_active"] is True
 
@@ -287,6 +288,8 @@ def test_concurrent_integration_schema_registration_creates_one_version(
     [
         {"type": "array"},
         {"type": "object", "required": "reading"},
+        {"type": "object", "properties": {"reading": {"$ref": "#/$defs/missing"}}},
+        {"type": "object", "properties": {"reading": {"$ref": "#missing"}}},
         {
             "type": "object",
             "properties": {"reading": {"$ref": "https://example.com/schema.json"}},

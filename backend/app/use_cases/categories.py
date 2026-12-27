@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import re
 import uuid
 from datetime import date, datetime
@@ -8,7 +7,10 @@ from typing import Any
 
 from jsonschema import FormatChecker, SchemaError, ValidationError
 from jsonschema.validators import validator_for
-from sqlalchemy import select
+from referencing import Registry, Resource
+from referencing.exceptions import Unresolvable
+from referencing.jsonschema import specification_with
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from app.domain import Currency, DataSourcePolicy, RecurrenceUnit
@@ -116,20 +118,18 @@ def get_category_data_schema(
     *, session: Session, ledger_id: uuid.UUID, category_id: uuid.UUID
 ) -> CategoryDataSchema:
     _require_category(session=session, ledger_id=ledger_id, category_id=category_id)
-    schema = _find_active_category_data_schema(session=session, category_id=category_id)
+    schema = session.scalar(_active_category_data_schema_query(category_id))
     if schema is None:
         raise CategoryDataSchemaNotFoundError
     return schema
 
 
-def _find_active_category_data_schema(
-    *, session: Session, category_id: uuid.UUID
-) -> CategoryDataSchema | None:
-    return session.scalar(
-        select(CategoryDataSchema).where(
-            CategoryDataSchema.category_id == category_id,
-            CategoryDataSchema.is_active.is_(True),
-        )
+def _active_category_data_schema_query(
+    category_id: uuid.UUID,
+) -> Select[tuple[CategoryDataSchema]]:
+    return select(CategoryDataSchema).where(
+        CategoryDataSchema.category_id == category_id,
+        CategoryDataSchema.is_active.is_(True),
     )
 
 
@@ -144,9 +144,7 @@ def set_category_data_schema(
         session=session, ledger_id=ledger_id, category_id=category_id, for_update=True
     )
     _validate_schema(schema)
-    current_schema = _find_active_category_data_schema(
-        session=session, category_id=category_id
-    )
+    current_schema = session.scalar(_active_category_data_schema_query(category_id))
     if current_schema is not None:
         current_schema.is_active = False
         session.flush()
@@ -167,13 +165,14 @@ def ensure_category_data_schema(
     _require_category(
         session=session, ledger_id=ledger_id, category_id=category_id, for_update=True
     )
-    current_schema = _find_active_category_data_schema(
-        session=session, category_id=category_id
-    )
-    if current_schema is not None:
-        if json.dumps(current_schema.schema, sort_keys=True) != json.dumps(
-            schema, sort_keys=True
-        ):
+    active = session.execute(
+        _active_category_data_schema_query(category_id).add_columns(
+            CategoryDataSchema.schema == schema
+        )
+    ).one_or_none()
+    if active is not None:
+        current_schema, matches = active
+        if not matches:
             raise CategoryDataSchemaConflictError(current_schema.version)
         return current_schema, False
 
@@ -187,24 +186,43 @@ def ensure_category_data_schema(
 
 
 def _require_local_schema_references(schema: dict[str, Any]) -> None:
-    # An integration-supplied schema must not trigger remote retrieval during validation.
-    pending: list[Any] = [schema]
+    meta_schema = validator_for(schema).META_SCHEMA
+    specification = specification_with(meta_schema.get("$id") or meta_schema["id"])
+    root = Resource.from_contents(schema, default_specification=specification)
+    # A registry without a retrieval callback only resolves resources in this document.
+    resolver = Registry().resolver_with_root(root)
+    pending = [(root, resolver)]
+    visited: set[int] = set()
     while pending:
-        node = pending.pop()
-        if isinstance(node, dict):
-            for keyword in ("$ref", "$dynamicRef", "$recursiveRef"):
-                reference = node.get(keyword)
-                if (
-                    isinstance(reference, str)
-                    and reference
-                    and not reference.startswith("#")
-                ):
-                    raise InvalidCategoryDataSchemaError(
-                        f"{keyword} must refer to the same schema document"
-                    )
-            pending.extend(node.values())
-        elif isinstance(node, list):
-            pending.extend(node)
+        resource, resolver = pending.pop()
+        node = resource.contents
+        if not isinstance(node, dict) or id(node) in visited:
+            continue
+        visited.add(id(node))
+        for keyword in ("$ref", "$dynamicRef", "$recursiveRef"):
+            reference = node.get(keyword)
+            if not isinstance(reference, str):
+                continue
+            if reference and not reference.startswith("#"):
+                raise InvalidCategoryDataSchemaError(
+                    f"{keyword} must refer to the same schema document"
+                )
+            try:
+                target = resolver.lookup(reference)
+            except Unresolvable as exc:
+                raise InvalidCategoryDataSchemaError(
+                    f"{keyword} {reference!r} does not resolve in the schema document"
+                ) from exc
+            if not isinstance(target.contents, (dict, bool)):
+                raise InvalidCategoryDataSchemaError(
+                    f"{keyword} {reference!r} must refer to a schema"
+                )
+            pending.append(
+                (specification.create_resource(target.contents), target.resolver)
+            )
+        pending.extend(
+            (child, resolver.in_subresource(child)) for child in resource.subresources()
+        )
 
 
 def _save_category_data_schema_version(
