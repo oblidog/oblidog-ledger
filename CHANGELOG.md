@@ -1,3 +1,15 @@
+## v0.27.0 (2026-12-27)
+
+### Feat
+
+- **integrations**: review and activate category schema proposals (#787)
+- **integrations**: allow registration of initial category data schemas (#786)
+- **obligations**: use a readiness switch when creating obligations (#782)
+
+### Fix
+
+- **onboarding**: show setup in empty list results (#781)
+
 ## v0.26.7 (2026-12-24)
 
 ### Fix
