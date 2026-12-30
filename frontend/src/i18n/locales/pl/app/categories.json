@@ -94,11 +94,13 @@
   "view_details": "Zobacz szczegóły",
   "choose_a_group": "Wybierz grupę",
   "currency": "Waluta",
-  "obligations_for_this_category_are_created_manually": "Zobowiązania dodajesz samodzielnie. Aby śledzić rachunek według harmonogramu i samodzielnie wpisywać dane, wybierz tryb hybrydowy.",
-  "obligations_are_created_automatically_from_the_payment_schedule": "Harmonogram automatycznie tworzy zobowiązania. Możesz dodać integrację, aby pobierać dane rachunku.",
-  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Zobowiązania powstają według harmonogramu i można je też dodawać ręcznie. Dane rachunku możesz wpisywać samodzielnie, bez integracji.",
+  "obligations_for_this_category_are_created_manually": "Zobowiązania dodajesz samodzielnie.",
+  "obligations_are_created_automatically_from_the_payment_schedule": "Harmonogram tworzy zobowiązania automatycznie.",
+  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Zobowiązania powstają według harmonogramu. Możesz je też dodawać ręcznie.",
   "payment_schedule": "Harmonogram płatności",
-  "set_when_the_first_payment_is_due_and_how_often_it_repeats": "Wybierz termin pierwszej płatności i częstotliwość. Kalendarz dni roboczych ledgera może przesunąć faktyczny termin na wcześniejszy dzień.",
+  "schedule_defaults_help": "Ustala terminy nowych zobowiązań. Termin możesz zmienić w edycji konkretnego zobowiązania.",
+  "schedule_calendar_title": "Jak wyznaczamy terminy płatności",
+  "schedule_calendar_help": "Kalendarz dni roboczych może przesunąć termin na wcześniejszy dzień roboczy.",
   "first_payment_due": "Termin pierwszej płatności",
   "repeat": "Powtarzaj",
   "every_month": "Co miesiąc",
@@ -134,7 +136,6 @@
   "group": "Grupa",
   "code": "Kod",
   "behavior": "Sposób działania",
-  "choose_how_obligations_are_created_and_managed": "Wybierz sposób tworzenia i obsługi zobowiązań.",
   "category_mode": "Tryb kategorii",
   "manual": "Ręczny",
   "automatic": "Automatyczny",
@@ -230,5 +231,5 @@
   "set_up_schedule": "Ustaw harmonogram",
   "set_up_schedule_for": "Ustaw harmonogram dla kategorii {{name}}",
   "automatic_collection": "Płatności pobierane automatycznie",
-  "automatic_collection_help": "Domyślne dla nowych zobowiązań. Nie zmienia istniejących płatności. Sposób płatności można zmienić w edycji zobowiązania."
+  "automatic_collection_help": "Ustawienie domyślne dla nowych zobowiązań. Metodę płatności możesz zmienić w edycji konkretnego zobowiązania."
 }

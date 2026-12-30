@@ -163,7 +163,8 @@
   "payment_execution_manual": "Manual payment",
   "payment_execution_scheduled_transfer": "Transfer scheduled in the bank",
   "payment_execution_automatic_collection": "Automatic collection",
-  "payment_execution_help": "Scheduled and automatic payments require checking only after the due date. Missing data and errors still need attention.",
+  "payment_execution_scheduled_transfer_help": "Check after the due date that the transfer went through.",
+  "payment_execution_automatic_collection_help": "Check after the due date that the payment was collected.",
   "verify_payment": "Check whether the payment was collected or the transfer was executed.",
   "schedule_transfer": "Transfer scheduled",
   "undo_scheduled_transfer": "Undo scheduled transfer"

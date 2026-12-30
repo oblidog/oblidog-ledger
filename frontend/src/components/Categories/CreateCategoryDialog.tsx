@@ -188,9 +188,6 @@ export function CreateCategoryDialog({
           }
         >
           <CategoryFormLayout
-            behaviorDescription={i18n.t(
-              "app:categories.choose_how_obligations_are_created_and_managed",
-            )}
             mode={
               <FormField
                 control={form.control}

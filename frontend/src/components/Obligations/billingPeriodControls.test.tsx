@@ -110,7 +110,21 @@ test.each([1970, 2199, 1969, 2200])(
           i18n.t("app:obligations.save_for_completion"),
         ),
     )!
-    expect(button.disabled).toBe(year < 1970 || year > 2199)
+    const invalid = year < 1970 || year > 2199
+    expect(button.disabled).toBe(invalid)
+    const descriptionIds = input.getAttribute("aria-describedby")?.split(" ")
+    const errorId = "obligation-period-error"
+    if (invalid) {
+      expect(descriptionIds).toContain(errorId)
+      expect(browser.document.getElementById(errorId)?.textContent).toBe(
+        "Choose a billing period.",
+      )
+    } else {
+      expect(descriptionIds).not.toContain(errorId)
+    }
+    expect(browser.document.body.textContent).not.toContain(
+      "Supported billing years",
+    )
   },
 )
 

@@ -352,9 +352,7 @@ export function CreateObligationDialog({
               aria-required="true"
               aria-invalid={!!periodError}
               aria-describedby={
-                periodError
-                  ? "obligation-period-error"
-                  : "obligation-period-help"
+                periodError ? "obligation-period-error" : undefined
               }
               value={periodInput}
               readOnly={firstPayment !== undefined}
@@ -362,19 +360,10 @@ export function CreateObligationDialog({
                 setPeriodInput(event.target.value)
               }}
             />
-            {periodError ? (
-              <ObligationFieldError
-                id="obligation-period-error"
-                message={periodError}
-              />
-            ) : (
-              <p
-                id="obligation-period-help"
-                className="text-sm text-muted-foreground"
-              >
-                {i18n.t("app:obligations.supported_billing_years")}
-              </p>
-            )}
+            <ObligationFieldError
+              id="obligation-period-error"
+              message={periodError}
+            />
           </div>
           <ObligationAmountField
             idPrefix="obligation"

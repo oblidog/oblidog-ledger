@@ -163,7 +163,8 @@
   "payment_execution_manual": "Manuelle Zahlung",
   "payment_execution_scheduled_transfer": "Bei der Bank geplanter Überweisungsauftrag",
   "payment_execution_automatic_collection": "Automatischer Einzug",
-  "payment_execution_help": "Geplante und automatische Zahlungen müssen erst nach dem Fälligkeitsdatum geprüft werden. Fehlende Daten und Fehler erfordern weiterhin Aufmerksamkeit.",
+  "payment_execution_scheduled_transfer_help": "Prüfe nach der Fälligkeit, ob die Überweisung ausgeführt wurde.",
+  "payment_execution_automatic_collection_help": "Prüfe nach der Fälligkeit, ob die Zahlung eingezogen wurde.",
   "verify_payment": "Prüfen Sie, ob die Zahlung eingezogen oder die Überweisung ausgeführt wurde.",
   "schedule_transfer": "Überweisung geplant",
   "undo_scheduled_transfer": "Überweisungsplanung aufheben"
