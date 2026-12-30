@@ -341,7 +341,9 @@ test("creates the first recurring payment through the ordinary forms and reopens
   await dialog.getByLabel("Name", { exact: true }).fill(category.name)
   await dialog.getByLabel("Code", { exact: true }).fill(category.code)
   await dialog.getByLabel("First payment due").fill(category.first_due_date)
-  await expect(dialog.getByText(/without an integration/)).toBeVisible()
+  await expect(
+    dialog.getByRole("combobox", { name: "Category mode" }),
+  ).toHaveAccessibleDescription(/Enter bill data without an integration\./)
   await dialog
     .getByRole("button", { name: "Create category", exact: true })
     .click()

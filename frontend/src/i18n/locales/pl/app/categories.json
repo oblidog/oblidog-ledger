@@ -96,7 +96,7 @@
   "currency": "Waluta",
   "obligations_for_this_category_are_created_manually": "Zobowiązania dodajesz samodzielnie.",
   "obligations_are_created_automatically_from_the_payment_schedule": "Harmonogram tworzy zobowiązania automatycznie.",
-  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Zobowiązania powstają według harmonogramu. Możesz je też dodawać ręcznie.",
+  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Zobowiązania powstają według harmonogramu lub ręcznie. Dane rachunku wpiszesz bez integracji.",
   "payment_schedule": "Harmonogram płatności",
   "schedule_defaults_help": "Ustala terminy nowych zobowiązań. Termin możesz zmienić w edycji konkretnego zobowiązania.",
   "schedule_calendar_title": "Jak wyznaczamy terminy płatności",

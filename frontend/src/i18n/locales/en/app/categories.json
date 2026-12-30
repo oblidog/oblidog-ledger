@@ -96,7 +96,7 @@
   "currency": "Currency",
   "obligations_for_this_category_are_created_manually": "Add obligations yourself.",
   "obligations_are_created_automatically_from_the_payment_schedule": "The schedule creates obligations for you.",
-  "obligations_follow_the_schedule_and_can_also_be_created_manually": "The schedule creates obligations, and you can also add them manually.",
+  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Obligations follow the schedule or can be added manually. Enter bill data without an integration.",
   "payment_schedule": "Payment schedule",
   "schedule_defaults_help": "Sets due dates for new obligations. You can change the due date on an editable obligation.",
   "schedule_calendar_title": "How due dates are calculated",

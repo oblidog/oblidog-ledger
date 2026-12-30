@@ -96,7 +96,7 @@
   "currency": "Währung",
   "obligations_for_this_category_are_created_manually": "Du legst Zahlungsverpflichtungen selbst an.",
   "obligations_are_created_automatically_from_the_payment_schedule": "Der Zahlungsplan legt Zahlungsverpflichtungen automatisch an.",
-  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Der Zahlungsplan legt Zahlungsverpflichtungen an. Du kannst sie auch manuell anlegen.",
+  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Zahlungsverpflichtungen nach Plan oder manuell anlegen. Rechnungsdaten ohne Integration erfassen.",
   "payment_schedule": "Zahlungsplan",
   "schedule_defaults_help": "Bestimmt die Fälligkeit neuer Zahlungsverpflichtungen. Du kannst sie bei bearbeitbaren Verpflichtungen ändern.",
   "schedule_calendar_title": "So wird die Fälligkeit berechnet",
