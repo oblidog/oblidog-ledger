@@ -369,7 +369,12 @@ test("renders schema-driven category history with versioning and formatters", as
     name: "changed. Current: 2. Previous: 1",
   })
   await expect(boundaryDelta.first()).toContainText("+1")
-  await boundaryDelta.first().focus()
+  const deltaButton = boundaryDelta.first()
+  await deltaButton.scrollIntoViewIfNeeded()
+  // Use keyboard navigation rather than script focus after a pointer action.
+  await deltaButton.press("Shift+Tab")
+  await page.keyboard.press("Tab")
+  await expect(deltaButton).toBeFocused()
   const differenceTooltip = page.getByRole("tooltip")
   await expect(differenceTooltip.getByText("Previous:")).toBeVisible()
   await expect(differenceTooltip.getByText("1", { exact: true })).toBeVisible()

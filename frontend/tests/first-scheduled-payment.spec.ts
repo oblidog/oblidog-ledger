@@ -466,8 +466,12 @@ test("preserves a dirty category form when another tab completes first-bill setu
     name: "Discard unsaved changes?",
   })
   await confirmation.getByRole("button", { name: "Keep editing" }).click()
+  // Wait for the confirmation to close and restore focus to the form.
+  await expect(confirmation).toBeHidden()
+  await expect(name).toBeFocused()
   await expect(name).toHaveValue("Unfinished household bill")
   await page.keyboard.press("Escape")
+  await expect(confirmation).toBeVisible()
   await confirmation.getByRole("button", { name: "Discard changes" }).click()
   await expect(guide).toHaveCount(0)
 })
