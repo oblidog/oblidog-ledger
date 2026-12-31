@@ -21,6 +21,9 @@ export function ObligationPaymentExecution({
     <PaymentExecutionField
       value={obligation.payment_execution ?? null}
       readOnly
+      showHelp={
+        obligation.lifecycle !== "paid" && obligation.lifecycle !== "canceled"
+      }
       onChange={() => {}}
     />
   )
@@ -30,12 +33,14 @@ export function PaymentExecutionField({
   value,
   onChange,
   readOnly = false,
+  showHelp = true,
   disabled = false,
   wrapLabel = false,
 }: {
   value: PaymentExecution | null
   onChange: (value: PaymentExecution | null) => void
   readOnly?: boolean
+  showHelp?: boolean
   disabled?: boolean
   wrapLabel?: boolean
 }) {
@@ -43,7 +48,7 @@ export function PaymentExecutionField({
   const selected = value ?? "manual"
   const helpId = useId()
   const help =
-    selected === "manual"
+    !showHelp || selected === "manual"
       ? undefined
       : i18n.t(`app:obligations.payment_execution_${selected}_help`)
   return (
