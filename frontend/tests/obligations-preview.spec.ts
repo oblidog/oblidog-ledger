@@ -807,6 +807,7 @@ test("unknown amount and paid date remain explicit without a confirmed summary",
     current_amount: null,
     amount_state: "unknown",
     lifecycle: "paid",
+    payment_execution: "automatic_collection",
     paid_at: null,
   })
   await page.goto(`/ledgers/${ledgerId}?period=all&lifecycle=`)
@@ -820,6 +821,16 @@ test("unknown amount and paid date remain explicit without a confirmed summary",
   ).toBeVisible()
   await expect(summary.getByText("Confirmed", { exact: true })).toHaveCount(0)
   await expect(summary.getByText("Overdue", { exact: true })).toHaveCount(0)
+  const details = page.getByRole("dialog", { name: "Electricity", exact: true })
+  await expect(
+    details.getByText("Automatic collection", { exact: true }),
+  ).toBeVisible()
+  await expect(
+    details.getByText(
+      "Check after the due date that the payment was collected.",
+      { exact: true },
+    ),
+  ).toHaveCount(0)
 })
 
 for (const height of [480, 568]) {

@@ -1,3 +1,4 @@
+import { useId } from "react"
 import { useTranslation } from "react-i18next"
 import type { ObligationPublic, PaymentExecution } from "@/client"
 import { Label } from "@/components/ui/label"
@@ -20,6 +21,9 @@ export function ObligationPaymentExecution({
     <PaymentExecutionField
       value={obligation.payment_execution ?? null}
       readOnly
+      showHelp={
+        obligation.lifecycle !== "paid" && obligation.lifecycle !== "canceled"
+      }
       onChange={() => {}}
     />
   )
@@ -29,17 +33,24 @@ export function PaymentExecutionField({
   value,
   onChange,
   readOnly = false,
+  showHelp = true,
   disabled = false,
   wrapLabel = false,
 }: {
   value: PaymentExecution | null
   onChange: (value: PaymentExecution | null) => void
   readOnly?: boolean
+  showHelp?: boolean
   disabled?: boolean
   wrapLabel?: boolean
 }) {
   useTranslation()
   const selected = value ?? "manual"
+  const helpId = useId()
+  const help =
+    !showHelp || selected === "manual"
+      ? undefined
+      : i18n.t(`app:obligations.payment_execution_${selected}_help`)
   return (
     <div className="space-y-2">
       <Label htmlFor={readOnly ? undefined : "obligation-payment-execution"}>
@@ -63,6 +74,7 @@ export function PaymentExecutionField({
         >
           <SelectTrigger
             id="obligation-payment-execution"
+            aria-describedby={help ? helpId : undefined}
             className={cn(
               "min-h-11 w-full",
               wrapLabel &&
@@ -82,9 +94,11 @@ export function PaymentExecutionField({
           </SelectContent>
         </Select>
       )}
-      <p className="text-xs text-muted-foreground">
-        {i18n.t("app:obligations.payment_execution_help")}
-      </p>
+      {help && (
+        <p id={helpId} className="text-xs text-muted-foreground">
+          {help}
+        </p>
+      )}
     </div>
   )
 }

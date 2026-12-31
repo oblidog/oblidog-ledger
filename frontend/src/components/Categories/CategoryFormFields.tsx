@@ -193,10 +193,16 @@ export function PaymentScheduleFields<T extends FieldValues>({
           {i18n.t("app:categories.payment_schedule")}
         </h3>
         <p className="text-sm text-muted-foreground">
-          {i18n.t(
-            "app:categories.set_when_the_first_payment_is_due_and_how_often_it_repeats",
-          )}
+          {i18n.t("app:categories.schedule_defaults_help")}
         </p>
+        <details className="mt-1 text-sm">
+          <summary className="w-fit cursor-pointer rounded-sm py-1 font-medium">
+            {i18n.t("app:categories.schedule_calendar_title")}
+          </summary>
+          <p className="mt-1 text-muted-foreground">
+            {i18n.t("app:categories.schedule_calendar_help")}
+          </p>
+        </details>
       </div>
       <FormField
         control={control}

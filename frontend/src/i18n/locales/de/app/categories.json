@@ -94,11 +94,13 @@
   "view_details": "Details anzeigen",
   "choose_a_group": "Gruppe auswählen",
   "currency": "Währung",
-  "obligations_for_this_category_are_created_manually": "Du legst Zahlungsverpflichtungen selbst an. Wähle Hybrid, wenn du einen Zahlungsplan nutzen und die Rechnungsdaten selbst eingeben möchtest.",
-  "obligations_are_created_automatically_from_the_payment_schedule": "Der Zahlungsplan erstellt Zahlungsverpflichtungen automatisch. Eine Integration kann die Rechnungsdaten liefern.",
-  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Zahlungsverpflichtungen folgen dem Zahlungsplan und lassen sich auch manuell anlegen. Du kannst Rechnungsdaten ohne Integration selbst eingeben.",
+  "obligations_for_this_category_are_created_manually": "Du legst Zahlungsverpflichtungen selbst an.",
+  "obligations_are_created_automatically_from_the_payment_schedule": "Der Zahlungsplan legt Zahlungsverpflichtungen automatisch an.",
+  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Zahlungsverpflichtungen nach Plan oder manuell anlegen. Rechnungsdaten ohne Integration erfassen.",
   "payment_schedule": "Zahlungsplan",
-  "set_when_the_first_payment_is_due_and_how_often_it_repeats": "Wähle die erste Fälligkeit und das Wiederholungsintervall. Der Geschäftskalender des Arbeitsbereichs kann die tatsächliche Fälligkeit vorziehen.",
+  "schedule_defaults_help": "Bestimmt die Fälligkeit neuer Zahlungsverpflichtungen. Du kannst sie bei bearbeitbaren Verpflichtungen ändern.",
+  "schedule_calendar_title": "So wird die Fälligkeit berechnet",
+  "schedule_calendar_help": "Der Geschäftskalender kann die Fälligkeit auf einen früheren Werktag verschieben.",
   "first_payment_due": "Erste Fälligkeit",
   "repeat": "Wiederholen",
   "every_month": "Jeden Monat",
@@ -134,7 +136,6 @@
   "group": "Gruppe",
   "code": "Code",
   "behavior": "Verhalten",
-  "choose_how_obligations_are_created_and_managed": "Wähle, wie Zahlungsverpflichtungen erstellt und verwaltet werden.",
   "category_mode": "Kategoriemodus",
   "manual": "Manuell",
   "automatic": "Automatisch",
@@ -230,5 +231,5 @@
   "set_up_schedule": "Zahlungsplan einrichten",
   "set_up_schedule_for": "Zahlungsplan für {{name}} einrichten",
   "automatic_collection": "Zahlungen werden automatisch eingezogen",
-  "automatic_collection_help": "Standard für neue Verpflichtungen. Bestehende Zahlungen bleiben unverändert. In der Bearbeitung einer Verpflichtung kann die Zahlungsart geändert werden."
+  "automatic_collection_help": "Standard für neue Zahlungsverpflichtungen. Bei bearbeitbaren Verpflichtungen kannst du die Zahlungsart ändern."
 }
