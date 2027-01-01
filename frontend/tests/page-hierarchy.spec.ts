@@ -1045,6 +1045,11 @@ test.describe("touch dismissal", () => {
     const confirmation = page.getByRole("dialog", {
       name: "Discard unsaved changes?",
     })
+    // Make the content outlast the overlay to reproduce the touch race
+    // when the user requests dismissal again before exit animations finish.
+    await page.addStyleTag({
+      content: `[data-slot="dialog-content"][data-state="closed"] { animation-duration: 2s !important; }`,
+    })
     await trigger.tap()
     const name = form.getByLabel("Name", { exact: true })
     await name.fill("Heating")
