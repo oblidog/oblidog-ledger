@@ -163,7 +163,8 @@
   "payment_execution_manual": "Płatność ręczna",
   "payment_execution_scheduled_transfer": "Przelew zaplanowany w banku",
   "payment_execution_automatic_collection": "Automatyczne pobranie",
-  "payment_execution_help": "Płatności zaplanowane i automatyczne wymagają sprawdzenia dopiero po terminie. Brakujące dane i błędy nadal wymagają uwagi.",
+  "payment_execution_scheduled_transfer_help": "Po terminie sprawdź, czy przelew został wykonany.",
+  "payment_execution_automatic_collection_help": "Po terminie sprawdź, czy płatność została pobrana.",
   "verify_payment": "Sprawdź, czy płatność została pobrana lub przelew został zrealizowany.",
   "schedule_transfer": "Przelew zaplanowany",
   "undo_scheduled_transfer": "Cofnij zaplanowanie"

@@ -38,8 +38,10 @@ export function useFormDialogDismissal({
 
   return {
     requestClose,
-    confirmation: (
-      <Dialog open={confirming} onOpenChange={setConfirming}>
+    // Unmount the nested dialog immediately when declined. Its exiting
+    // dismissable layer can otherwise consume a subsequent touch on the form.
+    confirmation: confirming ? (
+      <Dialog open onOpenChange={setConfirming}>
         <DialogContent
           showCloseButton={false}
           onCloseAutoFocus={(event) => {
@@ -70,6 +72,6 @@ export function useFormDialogDismissal({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    ),
+    ) : null,
   }
 }

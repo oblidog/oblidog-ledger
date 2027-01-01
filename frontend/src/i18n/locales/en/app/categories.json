@@ -94,11 +94,13 @@
   "view_details": "View details",
   "choose_a_group": "Choose a group",
   "currency": "Currency",
-  "obligations_for_this_category_are_created_manually": "Add obligations yourself. To repeat a bill on a schedule and enter its data yourself, choose Hybrid.",
-  "obligations_are_created_automatically_from_the_payment_schedule": "The schedule creates obligations automatically. Add an integration if you want it to supply billing data.",
-  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Obligations follow the schedule and can also be created manually. You can enter the billing data yourself without an integration.",
+  "obligations_for_this_category_are_created_manually": "Add obligations yourself.",
+  "obligations_are_created_automatically_from_the_payment_schedule": "The schedule creates obligations for you.",
+  "obligations_follow_the_schedule_and_can_also_be_created_manually": "Obligations follow the schedule or can be added manually. Enter bill data without an integration.",
   "payment_schedule": "Payment schedule",
-  "set_when_the_first_payment_is_due_and_how_often_it_repeats": "Choose the first due date and how often the bill repeats. The ledger’s business calendar may move the actual deadline to an earlier day.",
+  "schedule_defaults_help": "Sets due dates for new obligations. You can change the due date on an editable obligation.",
+  "schedule_calendar_title": "How due dates are calculated",
+  "schedule_calendar_help": "The business calendar can move a due date to an earlier business day.",
   "first_payment_due": "First payment due",
   "repeat": "Repeat",
   "every_month": "Every month",
@@ -134,7 +136,6 @@
   "group": "Group",
   "code": "Code",
   "behavior": "Behavior",
-  "choose_how_obligations_are_created_and_managed": "Choose how obligations are created and managed.",
   "category_mode": "Category mode",
   "manual": "Manual",
   "automatic": "Automatic",
@@ -230,5 +231,5 @@
   "set_up_schedule": "Set up schedule",
   "set_up_schedule_for": "Set up schedule for {{name}}",
   "automatic_collection": "Payments collected automatically",
-  "automatic_collection_help": "Default for new obligations. Existing payments stay unchanged. You can override it when editing an obligation."
+  "automatic_collection_help": "Default for new obligations. You can change the payment method on an editable obligation."
 }

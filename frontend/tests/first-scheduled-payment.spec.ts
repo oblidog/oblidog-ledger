@@ -341,7 +341,9 @@ test("creates the first recurring payment through the ordinary forms and reopens
   await dialog.getByLabel("Name", { exact: true }).fill(category.name)
   await dialog.getByLabel("Code", { exact: true }).fill(category.code)
   await dialog.getByLabel("First payment due").fill(category.first_due_date)
-  await expect(dialog.getByText(/without an integration/)).toBeVisible()
+  await expect(
+    dialog.getByRole("combobox", { name: "Category mode" }),
+  ).toHaveAccessibleDescription(/Enter bill data without an integration\./)
   await dialog
     .getByRole("button", { name: "Create category", exact: true })
     .click()
@@ -466,8 +468,12 @@ test("preserves a dirty category form when another tab completes first-bill setu
     name: "Discard unsaved changes?",
   })
   await confirmation.getByRole("button", { name: "Keep editing" }).click()
+  // Wait for the confirmation to close and restore focus to the form.
+  await expect(confirmation).toBeHidden()
+  await expect(name).toBeFocused()
   await expect(name).toHaveValue("Unfinished household bill")
   await page.keyboard.press("Escape")
+  await expect(confirmation).toBeVisible()
   await confirmation.getByRole("button", { name: "Discard changes" }).click()
   await expect(guide).toHaveCount(0)
 })

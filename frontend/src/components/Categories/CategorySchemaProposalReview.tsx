@@ -1,11 +1,11 @@
-import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
-import {
-  CategoriesService,
-  type CategoryDataSchemaProposalApprove,
-  type CategoryDataSchemaPublic,
+import type {
+  CategoryDataSchemaProposalApprove,
+  CategoryDataSchemaPublic,
 } from "@/client"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { useCategorySchemaProposal } from "@/hooks/useCategorySchemaProposal"
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -47,6 +47,7 @@ export function CategorySchemaProposalReview({
   canApprove,
   hasDraft,
   pending,
+  initiallyOpen,
   onApprove,
 }: {
   ledgerId: string
@@ -55,18 +56,14 @@ export function CategorySchemaProposalReview({
   canApprove: boolean
   hasDraft: boolean
   pending: boolean
+  initiallyOpen?: boolean
   onApprove: (approval: CategoryDataSchemaProposalApprove) => void
 }) {
   const { t } = useTranslation("app")
-  const { data: proposal, isError } = useQuery({
-    queryKey: ["category-data-schema-proposal", ledgerId, categoryId],
-    queryFn: () =>
-      CategoriesService.readCategoryDataSchemaProposal({
-        ledgerId,
-        categoryId,
-      }),
-    retry: false,
-  })
+  const { data: proposal, isError } = useCategorySchemaProposal(
+    ledgerId,
+    categoryId,
+  )
 
   if (isError) {
     return (
@@ -99,13 +96,26 @@ export function CategorySchemaProposalReview({
   const stale = proposal.base_version !== activeSchema.version
 
   return (
-    <details key={proposal.id} className="mb-4 rounded-md border p-3 text-sm">
+    <details
+      key={proposal.id}
+      open={initiallyOpen}
+      className="mb-4 rounded-md border p-3 text-sm"
+    >
       <summary className="cursor-pointer font-medium">
         {t("categories.schema_proposal_from", {
           integration: proposal.integration_name,
         })}
       </summary>
       <div className="mt-3 space-y-3">
+        {proposal.integration_id && (
+          <Link
+            to="/ledgers/$ledgerId/integrations/$integrationId"
+            params={{ ledgerId, integrationId: proposal.integration_id }}
+            className="text-primary underline underline-offset-4"
+          >
+            {t("integrations.view_integration")}
+          </Link>
+        )}
         {stale && <p role="status">{t("categories.schema_proposal_stale")}</p>}
         {differences.map(({ key, before, after }) => (
           <div key={key} className="space-y-1">

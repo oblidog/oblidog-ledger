@@ -339,9 +339,7 @@ test("German account choice persists and preserves category content", async ({
   await expect(page.getByRole("dialog")).toBeVisible()
   await expect(
     page.getByRole("dialog").getByRole("combobox", { name: "Kategoriemodus" }),
-  ).toHaveAccessibleDescription(
-    /Du kannst Rechnungsdaten ohne Integration selbst eingeben\./,
-  )
+  ).toHaveAccessibleDescription(/Rechnungsdaten ohne Integration erfassen\./)
   await noOverflow(page)
   await page
     .getByRole("dialog")

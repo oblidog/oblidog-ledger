@@ -29,6 +29,7 @@ import useAuth from "@/hooks/useAuth"
 import { usePublicAppConfig } from "@/hooks/usePublicAppConfig"
 import { i18n } from "@/i18n"
 import { getLocale } from "@/i18n/format"
+import { IntegrationCategoryData } from "./IntegrationCategoryData"
 import { IntegrationForm } from "./IntegrationForm"
 import { IntegrationRunHistory } from "./IntegrationRunHistory"
 import {
@@ -148,7 +149,7 @@ export function IntegrationDetails({
       count < 2,
   })
   const categories = useQuery({
-    queryKey: ["integration-categories", ledgerId],
+    queryKey: ["categories", ledgerId, true],
     queryFn: () =>
       CategoriesService.readCategories({ ledgerId, includeArchived: true }),
   })
@@ -312,6 +313,9 @@ export function IntegrationDetails({
             </Alert>
           )}
 
+          {category && (
+            <IntegrationCategoryData ledgerId={ledgerId} category={category} />
+          )}
           <Card className="min-w-0">
             <CardHeader>
               <CardTitle>{i18n.t("app:integrations.latest_run")}</CardTitle>

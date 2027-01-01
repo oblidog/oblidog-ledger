@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test"
 import type {
+  CategoryDataSchemaProposalPublic,
+  CategoryDataSchemaPublic,
   IntegrationCreate,
   IntegrationCredentialPublic,
   IntegrationPublic,
@@ -73,6 +75,8 @@ async function mockApi(
     create: null as IntegrationCreate | null,
     historyError: false,
     runOffsets: [] as number[],
+    schema: null as CategoryDataSchemaPublic | null,
+    proposal: null as CategoryDataSchemaProposalPublic | null,
   }
   const user = {
     id: "owner",
@@ -114,10 +118,16 @@ async function mockApi(
             name: "Phone",
             code: "PHONE",
             archived_at: null,
+            active_data_schema_version: state.schema?.version ?? null,
           },
         ],
         count: 1,
       })
+    if (path.endsWith("/data-schema-proposal")) return reply(state.proposal)
+    if (path.endsWith("/data-schema"))
+      return state.schema
+        ? reply(state.schema)
+        : reply({ detail: "No active schema" }, 404)
     if (path === `/api/v1${root}`) {
       if (method === "POST") {
         state.create = route.request().postDataJSON() as IntegrationCreate
@@ -233,6 +243,56 @@ test("actions menu links to the integration and its category data", async ({
     "href",
     `/ledgers/${ledgerId}/categories/${categoryId}/data?sort=desc`,
   )
+})
+
+test("integration data links open the proposal and point back to its author", async ({
+  page,
+}) => {
+  const author = {
+    ...integration(),
+    id: "55555555-5555-4555-8555-555555555555",
+    name: "Phone import backup",
+  }
+  const state = await mockApi(page, [integration(), author])
+  const categoryPath = `/ledgers/${ledgerId}/categories/${categoryId}`
+  await page.goto(`${root}/${integrationId}`)
+  await expect(page.getByText(/No schema has been saved yet/)).toBeVisible()
+  await expect(
+    page.getByRole("link", { name: "Review schema proposal" }),
+  ).toHaveCount(0)
+
+  state.schema = {
+    version: 1,
+    schema: { type: "object" },
+    is_active: true,
+    created_at: now,
+  }
+  state.proposal = {
+    id: "66666666-6666-4666-8666-666666666666",
+    base_version: 1,
+    proposed_schema: {
+      type: "object",
+      properties: { amount: { type: "number" } },
+    },
+    submitted_at: now,
+    integration_id: author.id,
+    integration_name: author.name,
+  }
+  await page.reload()
+  await expect(page.getByText("Active schema version: 1")).toBeVisible()
+  await expect(
+    page.getByRole("link", { name: "View category data" }),
+  ).toHaveAttribute("href", `${categoryPath}/data?sort=desc`)
+  await page.getByRole("link", { name: "Review schema proposal" }).click()
+  await expect(page).toHaveURL(
+    `${categoryPath}/custom-fields?reviewProposal=true`,
+  )
+  await expect(
+    page.getByText('properties["amount"]', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole("link", { name: "View integration" }),
+  ).toHaveAttribute("href", `${root}/${author.id}`)
 })
 
 const historyRun = (

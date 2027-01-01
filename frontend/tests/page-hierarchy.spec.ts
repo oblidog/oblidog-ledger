@@ -494,6 +494,18 @@ test("category edit adapts its fields and save action to the viewport", async ({
     await save.scrollIntoViewIfNeeded()
     await expect(save).toBeInViewport({ ratio: 1 })
   }
+  const calendarHelp = dialog.getByText("How due dates are calculated", {
+    exact: true,
+  })
+  const calendarNote = dialog.getByText(
+    "The business calendar can move a due date to an earlier business day.",
+    { exact: true },
+  )
+  await expect(calendarNote).toBeHidden()
+  if (isMobile) await calendarHelp.click()
+  else await calendarHelp.press("Enter")
+  await expect(calendarNote).toBeVisible()
+
   await dialog
     .getByRole("textbox", { name: "Search counterparty" })
     .fill("elec")
@@ -738,31 +750,59 @@ test("category creation shares the responsive layout and keeps all modes usable 
   }
 })
 
-for (const language of ["pl", "de"] as const) {
-  test(`${language}: manual obligation form preserves field order and payment defaults`, async ({
-    isMobile,
+for (const [language, isMobile] of [
+  ["en", false],
+  ["en", true],
+  ["pl", false],
+  ["pl", true],
+  ["de", false],
+  ["de", true],
+] as const) {
+  test(`${language}: manual obligation form preserves field order and payment defaults on ${isMobile ? "mobile" : "desktop"}`, async ({
     page,
   }) => {
-    const labels =
-      language === "pl"
-        ? {
-            trigger: "Nowe zobowiązanie",
-            negative: "Wpisz kwotę równą zero lub większą.",
-            dialog: "Utwórz ręczne zobowiązanie",
-            save: "Zapisz do uzupełnienia",
-            automatic: "Automatyczne pobranie",
-            manual: "Płatność ręczna",
-            scheduled: "Przelew zaplanowany w banku",
-          }
-        : {
-            trigger: "Neue Zahlungsverpflichtung",
-            negative: "Gib einen Betrag von null oder mehr ein.",
-            dialog: "Manuelle Zahlungsverpflichtung erstellen",
-            save: "Zur späteren Ergänzung speichern",
-            automatic: "Automatischer Einzug",
-            manual: "Manuelle Zahlung",
-            scheduled: "Bei der Bank geplanter Überweisungsauftrag",
-          }
+    const labels = {
+      en: {
+        trigger: "New obligation",
+        negative: "Enter an amount of zero or more.",
+        invalidPeriod: "Choose a valid month from 1970 to 2199.",
+        dialog: "Create manual obligation",
+        save: "Save for completion",
+        automatic: "Automatic collection",
+        manual: "Manual payment",
+        scheduled: "Transfer scheduled in the bank",
+        automaticHelp:
+          "Check after the due date that the payment was collected.",
+        scheduledHelp:
+          "Check after the due date that the transfer went through.",
+      },
+      pl: {
+        trigger: "Nowe zobowiązanie",
+        negative: "Wpisz kwotę równą zero lub większą.",
+        invalidPeriod: "Wybierz prawidłowy miesiąc z lat 1970–2199.",
+        dialog: "Utwórz ręczne zobowiązanie",
+        save: "Zapisz do uzupełnienia",
+        automatic: "Automatyczne pobranie",
+        manual: "Płatność ręczna",
+        scheduled: "Przelew zaplanowany w banku",
+        automaticHelp: "Po terminie sprawdź, czy płatność została pobrana.",
+        scheduledHelp: "Po terminie sprawdź, czy przelew został wykonany.",
+      },
+      de: {
+        trigger: "Neue Zahlungsverpflichtung",
+        negative: "Gib einen Betrag von null oder mehr ein.",
+        invalidPeriod: "Wähle einen gültigen Monat zwischen 1970 und 2199.",
+        dialog: "Manuelle Zahlungsverpflichtung erstellen",
+        save: "Zur späteren Ergänzung speichern",
+        automatic: "Automatischer Einzug",
+        manual: "Manuelle Zahlung",
+        scheduled: "Bei der Bank geplanter Überweisungsauftrag",
+        automaticHelp:
+          "Prüfe nach der Fälligkeit, ob die Zahlung eingezogen wurde.",
+        scheduledHelp:
+          "Prüfe nach der Fälligkeit, ob die Überweisung ausgeführt wurde.",
+      },
+    }[language]
     await page.setViewportSize(
       isMobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
     )
@@ -804,11 +844,25 @@ for (const language of ["pl", "de"] as const) {
       const category = dialog.locator("#obligation-category")
       const period = dialog.locator("#obligation-period")
       await category.selectOption("ELEC")
+      if (month === 10) {
+        await period.fill("2200-01")
+        await expect(period).toHaveAccessibleDescription(
+          new RegExp(labels.invalidPeriod, "u"),
+        )
+        await expect(save).toBeDisabled()
+      }
       await period.fill(`2026-${month}`)
+      await expect(period).toHaveAttribute("aria-invalid", "false")
       await expect(payment).toHaveText(labels.automatic)
-      if (paymentExecution === null) await choosePayment(labels.manual)
-      if (paymentExecution === "scheduled_transfer")
+      if (paymentExecution === null) {
+        await choosePayment(labels.manual)
+        await expect(payment).not.toHaveAttribute("aria-describedby")
+      } else if (paymentExecution === "scheduled_transfer") {
         await choosePayment(labels.scheduled)
+        await expect(payment).toHaveAccessibleDescription(labels.scheduledHelp)
+      } else {
+        await expect(payment).toHaveAccessibleDescription(labels.automaticHelp)
+      }
 
       const controls = await Promise.all(
         [
@@ -990,6 +1044,11 @@ test.describe("touch dismissal", () => {
     })
     const confirmation = page.getByRole("dialog", {
       name: "Discard unsaved changes?",
+    })
+    // Make the content outlast the overlay to reproduce the touch race
+    // when the user requests dismissal again before exit animations finish.
+    await page.addStyleTag({
+      content: `[data-slot="dialog-content"][data-state="closed"] { animation-duration: 2s !important; }`,
     })
     await trigger.tap()
     const name = form.getByLabel("Name", { exact: true })
