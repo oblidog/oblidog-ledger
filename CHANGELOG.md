@@ -1,3 +1,14 @@
+## v0.28.0 (2027-01-01)
+
+### Feat
+
+- **integrations**: surface category data and schema proposals (#791)
+
+### Fix
+
+- **forms**: unmount discarded confirmation before subsequent touch (#800)
+- **forms**: show category and obligation guidance in context (#792)
+
 ## v0.27.0 (2026-12-27)
 
 ### Feat
