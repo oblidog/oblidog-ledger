@@ -1,3 +1,9 @@
+## v0.28.1 (2027-01-02)
+
+### Fix
+
+- **deps**: patch js-yaml and ws denial-of-service vulnerabilities (#803)
+
 ## v0.28.0 (2027-01-01)
 
 ### Feat
